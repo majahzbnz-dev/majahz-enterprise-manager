@@ -101,6 +101,33 @@
       margin-top: 8px;
       color: #60756a;
     }
+
+    /* Box dashboard navigation */
+    body { min-height:100vh; }
+    .dashboard-menu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:14px 0 20px; }
+    .menu-tile { min-height:92px; border:1px solid #dbe7df; border-radius:15px; background:#fff; padding:14px 12px; text-align:left; box-shadow:0 3px 10px #123c2c0d; color:#18352a; cursor:pointer; display:flex; flex-direction:column; justify-content:center; gap:7px; }
+    .menu-tile strong { font-size:15px; }
+    .menu-tile span { color:#60756a; font-size:12px; }
+    .menu-tile:active { transform:scale(.98); background:#edf5ef; }
+    .section { display:none; margin-top:0; }
+    .section.active-section { display:block; }
+    .section-topbar { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+    .section-topbar button { width:auto; margin:0; padding:10px 14px; }
+    .section-topbar h3 { margin:0; }
+    #productList { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    #productList .product-stock-card { min-width:0; margin:0 !important; padding:12px !important; }
+    #productList .product-stock-card p { overflow-wrap:anywhere; }
+    .home-hidden { display:none !important; }
+    @media (min-width:700px) {
+      .dashboard-menu { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      #productList { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    }
+    @media (max-width:360px) {
+      .dashboard-menu { gap:8px; }
+      .menu-tile { padding:10px; min-height:82px; }
+      #productList { grid-template-columns:1fr; }
+    }
+
   </style>
 </head>
 
@@ -154,6 +181,17 @@
       <div class="card"><p>Cash Balance</p><h3 id="cashBalance">₦0.00</h3></div>
       <div class="card"><p>Bank / Transfer</p><h3 id="bankBalance">₦0.00</h3></div>
       <div class="card"><p>POS / Digital</p><h3 id="digitalBalance">₦0.00</h3></div>
+    </div>
+
+
+    <div id="dashboardMenu" class="dashboard-menu" aria-label="Business sections">
+      <button class="menu-tile" type="button" data-open="productsSection"><strong>📦 Products & Stock</strong><span>Products, quantity and alerts</span></button>
+      <button class="menu-tile" type="button" data-open="salesSection"><strong>🧾 Sales</strong><span>Record sales and history</span></button>
+      <button class="menu-tile" type="button" data-open="purchasesSection"><strong>🛒 Purchases</strong><span>Restock and purchase records</span></button>
+      <button class="menu-tile" type="button" data-open="expensesSection"><strong>💸 Expenses</strong><span>Business spending</span></button>
+      <button class="menu-tile" type="button" data-open="debtsSection"><strong>👥 Credit & Debts</strong><span>Customers and repayments</span></button>
+      <button class="menu-tile" type="button" data-open="cashSection"><strong>🏦 Cash & Digital</strong><span>Cash, bank and POS balances</span></button>
+      <button class="menu-tile" type="button" data-open="backupSection"><strong>💾 Backup & Restore</strong><span>Protect business records</span></button>
     </div>
 
     <!-- PRODUCTS AND STOCK -->
