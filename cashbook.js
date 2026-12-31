@@ -47,14 +47,34 @@ async function getAccountBalances() {
 }
 
 async function recordOpeningBalance(account, amount) {
+  const value = Number(amount);
+  if (!ACCOUNT_NAMES[account] || !Number.isFinite(value) || value <= 0) {
+    throw new Error("Shigar da ingantaccen opening balance.");
+  }
   const transactions = await getAllRecords("transactions");
-  const alreadySet = transactions.some(item =>
+  const existing = transactions.find(item =>
     item.category === "Opening Balance" && item.account === account
   );
-  if (alreadySet) {
-    throw new Error("An riga an saita opening balance na wannan asusun. Yi amfani da Adjustment idan kana son gyara shi.");
+  if (existing) {
+    return saveRecord("transactions", {
+      ...existing,
+      amount: value,
+      description: "Opening balance (editable)",
+      updatedAt: new Date().toISOString()
+    });
   }
-  return addAccountTransaction(account, "in", amount, "Opening Balance", "Opening balance", "opening_balance", null);
+  return addAccountTransaction(account, "in", value, "Opening Balance", "Opening balance", "opening_balance", null);
+}
+
+async function loadOpeningBalanceForAccount() {
+  const accountInput = document.getElementById("openingBalanceAccount");
+  const amountInput = document.getElementById("openingBalanceAmount");
+  if (!accountInput || !amountInput) return;
+  const transactions = await getAllRecords("transactions");
+  const existing = transactions.find(item =>
+    item.category === "Opening Balance" && item.account === accountInput.value
+  );
+  amountInput.value = existing ? String(existing.amount) : (accountInput.value === "Cash" ? "1250000" : "");
 }
 
 async function recordAccountAdjustment(account, direction, amount, note) {
@@ -89,6 +109,11 @@ async function refreshCashManagement() {
     if (element) element.textContent = "₦" + balances[key].toLocaleString("en-NG", {minimumFractionDigits:2, maximumFractionDigits:2});
   });
   await displayCashLedger();
+}
+
+const openingBalanceAccount = document.getElementById("openingBalanceAccount");
+if (openingBalanceAccount) {
+  openingBalanceAccount.addEventListener("change", loadOpeningBalanceForAccount);
 }
 
 const openingBalanceForm = document.getElementById("openingBalanceForm");
@@ -129,4 +154,7 @@ if (cashAdjustmentForm) {
   });
 }
 
-document.addEventListener("DOMContentLoaded", refreshCashManagement);
+document.addEventListener("DOMContentLoaded", async () => {
+  await loadOpeningBalanceForAccount();
+  await refreshCashManagement();
+});
