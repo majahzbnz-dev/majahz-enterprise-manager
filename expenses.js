@@ -5,16 +5,28 @@ async function recordExpense(category, description, amount, paymentMethod = "Cas
   }
   if (!["Cash", "Transfer", "POS"].includes(paymentMethod)) throw new Error("Zaɓi hanyar biyan kuɗi.");
 
+  const now = new Date().toISOString();
   const record = {
     category, description: String(description || "").trim(),
-    amount: value, paymentMethod, date: new Date().toISOString()
+    amount: value, paymentMethod, date: now
   };
-  const expenseId = await saveRecord("expenses", record);
-  await addAccountTransaction(
-    accountForPaymentMethod(paymentMethod), "out", value,
-    "Expense", `${category}: ${record.description}`, "expense", expenseId
-  );
-  return expenseId;
+
+  await runAtomicTransaction(["expenses", "transactions"], transaction => {
+    const expenseRequest = transaction.objectStore("expenses").add(record);
+    expenseRequest.onsuccess = () => {
+      transaction.objectStore("transactions").add({
+        account: accountForPaymentMethod(paymentMethod),
+        direction: "out",
+        amount: value,
+        category: "Expense",
+        description: `${category}: ${record.description}`,
+        referenceType: "expense",
+        referenceId: expenseRequest.result,
+        date: now
+      });
+    };
+  });
+  return true;
 }
 
 async function displayExpenses() {
