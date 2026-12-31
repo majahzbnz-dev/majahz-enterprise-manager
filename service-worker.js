@@ -1,4 +1,4 @@
-const CACHE_NAME = "majahz-enterprise-v20";
+const CACHE_NAME = "majahz-enterprise-v21";
 
 const FILES_TO_CACHE = [
   "./",
@@ -8,6 +8,7 @@ const FILES_TO_CACHE = [
   "./majahz-enterprise-logo.svg",
   "./database.js",
   "./products.js",
+  "./receipt-printer.js",
   "./sales.js",
   "./purchases.js",
   "./expenses.js",
