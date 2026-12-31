@@ -32,17 +32,11 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
     ? { ...product, quantity: remainingStock / muduPerBag, stockInMudu: remainingStock }
     : { ...product, quantity: remainingStock };
 
-  await saveRecord("products", updatedProduct);
-
-  let debtId = null;
-  if (paymentMethod === "Credit") {
-    debtId = await addDebt(customerName, customerPhone, amount);
-  }
-
-  const saleId = await saveRecord("sales", {
+  const now = new Date().toISOString();
+  const saleRecord = {
     productId: product.id,
     productName: product.name,
-    quantity: quantity,
+    quantity,
     unit: isBag ? "Mudu" : unit,
     quantityMudu: isBag ? quantity : null,
     saleAmount: amount,
@@ -51,18 +45,59 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
     paymentMethod,
     customerName: paymentMethod === "Credit" ? String(customerName).trim() : "",
     customerPhone: paymentMethod === "Credit" ? String(customerPhone || "").trim() : "",
-    debtId,
-    date: new Date().toISOString()
-  });
+    debtId: null,
+    date: now
+  };
 
-  if (paymentMethod !== "Credit") {
-    await addAccountTransaction(
-      accountForPaymentMethod(paymentMethod), "in", amount,
-      "Sale", `Sale: ${product.name}`, "sale", saleId
-    );
-  }
+  const result = { remainingStock, profit, paymentMethod, debtId: null, unit: isBag ? "Mudu" : unit };
+  await runAtomicTransaction(
+    paymentMethod === "Credit"
+      ? ["products", "sales", "debts"]
+      : ["products", "sales", "transactions"],
+    transaction => {
+      transaction.objectStore("products").put(updatedProduct);
+      const saveSale = () => {
+        const saleRequest = transaction.objectStore("sales").add(saleRecord);
+        saleRequest.onsuccess = () => {
+          if (paymentMethod === "Credit") result.debtId = saleRecord.debtId;
+          else {
+            transaction.objectStore("transactions").add({
+              account: accountForPaymentMethod(paymentMethod),
+              direction: "in",
+              amount,
+              category: "Sale",
+              description: `Sale: ${product.name}`,
+              referenceType: "sale",
+              referenceId: saleRequest.result,
+              date: now
+            });
+          }
+        };
+      };
 
-  return { remainingStock, profit, paymentMethod, debtId, unit: isBag ? "Mudu" : unit };
+      if (paymentMethod === "Credit") {
+        const debtRequest = transaction.objectStore("debts").add({
+          customerName: String(customerName).trim(),
+          phone: String(customerPhone || "").trim(),
+          originalAmount: amount,
+          paidAmount: 0,
+          balance: amount,
+          status: "Unpaid",
+          date: now,
+          updatedAt: now
+        });
+        debtRequest.onsuccess = () => {
+          saleRecord.debtId = debtRequest.result;
+          result.debtId = debtRequest.result;
+          saveSale();
+        };
+      } else {
+        saveSale();
+      }
+    }
+  );
+
+  return result;
 }
 
 async function getSales() {
