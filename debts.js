@@ -29,7 +29,7 @@ async function getDebts() {
   return getAllRecords("debts");
 }
 
-async function recordDebtPayment(debtId, amount) {
+async function recordDebtPayment(debtId, amount, paymentMethod = "Cash") {
   const debts = await getDebts();
 
   const debt = debts.find(
@@ -63,6 +63,10 @@ async function recordDebtPayment(debtId, amount) {
   };
 
   await saveRecord("debts", updatedDebt);
+  await addAccountTransaction(
+    accountForPaymentMethod(paymentMethod), "in", payment,
+    "Debt Payment", `Debt payment: ${debt.customerName}`, "debt_payment", debt.id
+  );
 
   return updatedDebt;
 }
@@ -194,7 +198,8 @@ if (debtPaymentForm) {
     try {
       await recordDebtPayment(
         document.getElementById("debtSelect").value,
-        document.getElementById("debtPaymentAmount").value
+        document.getElementById("debtPaymentAmount").value,
+        document.getElementById("debtPaymentMethod").value
       );
 
       this.reset();
@@ -204,6 +209,7 @@ if (debtPaymentForm) {
         await updateDashboard();
       }
 
+      if (typeof refreshCashManagement === "function") await refreshCashManagement();
       alert("Debt payment recorded successfully!");
     } catch (error) {
       alert("Error: " + error.message);
