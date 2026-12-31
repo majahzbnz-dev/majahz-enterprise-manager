@@ -105,7 +105,7 @@ async function getSales() {
 }
 
 async function displaySalesProducts() {
-  const products = await getProducts();
+  const products = (await getProducts()).filter(product => !product.archived);
   const select = document.getElementById("saleProduct");
   if (!select) return;
   window.__majahzProductsForSale = products;
