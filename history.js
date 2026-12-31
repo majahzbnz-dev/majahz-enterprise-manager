@@ -27,6 +27,15 @@ async function deleteBusinessHistory(type,id){
     const updated={...product,quantity:Number(purchase.priorQuantity),costPrice:Number(purchase.priorCostPrice)};
     if((product.unit||"Bag")==="Bag")updated.stockInMudu=Number(purchase.priorStockInMudu??Number(purchase.priorQuantity)*(Number(product.muduPerBag)||21));
     await runAtomicTransaction(["purchases","products","transactions"],tx=>{tx.objectStore("purchases").delete(id);tx.objectStore("products").put(updated);removeLinkedTransactions(tx.objectStore("transactions"),"purchase",id);});
+  }else if(type==="transaction"){
+    const transactions=await getAllRecords("transactions");const txRecord=transactions.find(r=>Number(r.id)===id);if(!txRecord)throw new Error("Ba a samu transaction ɗin ba.");
+    if(txRecord.referenceType==="debt_payment"){
+      const debts=await getAllRecords("debts");const debt=debts.find(r=>Number(r.id)===Number(txRecord.referenceId));if(!debt)throw new Error("Ba a samu bashin da wannan biyan ya shafa ba.");
+      const paid=Math.max(0,Number(debt.paidAmount||0)-Number(txRecord.amount||0));const balance=Number(debt.originalAmount||0)-paid;
+      await runAtomicTransaction(["transactions","debts"],tx=>{tx.objectStore("transactions").delete(id);tx.objectStore("debts").put({...debt,paidAmount:paid,balance,status:balance===0?"Paid":paid>0?"Partly Paid":"Unpaid",updatedAt:new Date().toISOString()});});
+    }else if(["adjustment","opening_balance"].includes(txRecord.referenceType)){
+      await deleteRecord("transactions",id);
+    }else throw new Error("Ba za a goge wannan transaction kai tsaye ba. Ka goge record ɗin asalin sa daga history.");
   }else throw new Error("Ba a yarda a goge wannan nau'in record kai tsaye ba.");
   if(typeof updateDashboard==="function")await updateDashboard();
   if(typeof displaySalesHistory==="function")await displaySalesHistory();
