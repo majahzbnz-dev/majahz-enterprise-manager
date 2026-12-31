@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "majahz-enterprise-v9";
+const CACHE_NAME = "majahz-enterprise-v10";
 
 const FILES_TO_CACHE = [
  "./",
@@ -11,7 +11,7 @@ const FILES_TO_CACHE = [
 "./purchases.js",
 "./expenses.js",
 "./debts.js",
-"./dashboard.js"];
+"./dashboard.js", "./cashbook.js"];
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
