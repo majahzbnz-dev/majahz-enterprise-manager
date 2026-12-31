@@ -32,10 +32,19 @@ async function recordPurchase(productId, quantity, totalCost, paymentMethod = "C
   return { newQuantity, averageCost };
 }
 
+function updatePurchaseQuantityLabel() {
+  const productId = document.getElementById("purchaseProduct")?.value;
+  const label = document.getElementById("purchaseQuantityLabel");
+  if (!label) return;
+  const product = window.__majahzProductsForPurchase?.find(item => Number(item.id) === Number(productId));
+  label.textContent = product ? `Quantity Purchased (${product.unit || "Bag"})` : "Quantity Purchased";
+}
+
 async function displayPurchaseProducts() {
   const products = await getProducts();
   const select = document.getElementById("purchaseProduct");
   if (!select) return;
+  window.__majahzProductsForPurchase = products;
   select.innerHTML = '<option value="">Choose product</option>';
   products.forEach(product => {
     const option = document.createElement("option");
@@ -43,6 +52,7 @@ async function displayPurchaseProducts() {
     option.textContent = `${product.name} (${product.unit})`;
     select.appendChild(option);
   });
+  updatePurchaseQuantityLabel();
 }
 
 async function displayPurchaseHistory() {
@@ -58,6 +68,7 @@ async function displayPurchaseHistory() {
   });
 }
 
+document.getElementById("purchaseProduct")?.addEventListener("change", updatePurchaseQuantityLabel);
 document.getElementById("purchaseForm").addEventListener("submit", async function(event) {
   event.preventDefault();
   try {
