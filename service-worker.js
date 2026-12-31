@@ -1,10 +1,11 @@
-const CACHE_NAME = "majahz-enterprise-v19";
+const CACHE_NAME = "majahz-enterprise-v20";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./manifest.json",
   "./icon.svg",
+  "./majahz-enterprise-logo.svg",
   "./database.js",
   "./products.js",
   "./sales.js",
