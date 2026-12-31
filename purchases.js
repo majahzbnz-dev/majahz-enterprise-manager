@@ -58,7 +58,7 @@ function updatePurchaseQuantityLabel() {
 }
 
 async function displayPurchaseProducts() {
-  const products = await getProducts();
+  const products = (await getProducts()).filter(product => !product.archived);
   const select = document.getElementById("purchaseProduct");
   if (!select) return;
   window.__majahzProductsForPurchase = products;
