@@ -55,9 +55,12 @@ async function displayProducts() {
       (product.unit === "Bag" ? product.quantity * mudu : 0);
 
     const details = document.createElement("p");
+    const stockText = product.unit === "Bag"
+      ? `Stock: ${totalMudu} Mudu`
+      : `Stock: ${product.quantity} ${product.unit}`;
     details.textContent =
       `${product.quantity} ${product.unit} | ` +
-      `Stock: ${totalMudu} Mudu | ` +
+      stockText + " | " +
       `Cost: ₦${product.costPrice} | ` +
       `Selling: ₦${product.sellingPrice}`;
 
