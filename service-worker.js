@@ -1,17 +1,21 @@
-
-const CACHE_NAME = "majahz-enterprise-v12";
+const CACHE_NAME = "majahz-enterprise-v13";
 
 const FILES_TO_CACHE = [
- "./",
-"./index.html",
-"./manifest.json",
-"./database.js",
-"./products.js",
-"./sales.js",
-"./purchases.js",
-"./expenses.js",
-"./debts.js",
-"./dashboard.js", "./cashbook.js", "./backup.js"];
+  "./",
+  "./index.html",
+  "./manifest.json",
+  "./icon.svg",
+  "./database.js",
+  "./products.js",
+  "./sales.js",
+  "./purchases.js",
+  "./expenses.js",
+  "./debts.js",
+  "./dashboard.js",
+  "./cashbook.js",
+  "./backup.js"
+];
+
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
