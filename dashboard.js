@@ -47,7 +47,7 @@ async function updateDashboard() {
     );
 
     const values = {
-      totalMoney: totalSales - totalExpenses,
+      totalMoney: (await getAccountBalances()).total,
       totalProducts,
       totalStock,
       totalSales,
@@ -71,6 +71,7 @@ async function updateDashboard() {
         element.textContent = moneyFormat(value);
       }
     });
+    if (typeof refreshCashManagement === "function") await refreshCashManagement();
 
   } catch (error) {
     console.error("Dashboard error:", error);
