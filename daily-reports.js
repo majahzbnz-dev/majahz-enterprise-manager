@@ -6,7 +6,7 @@ function localDateKey(value) {
 function formatDailyMoney(value){return "₦"+(Number(value)||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});}
 async function refreshDailySummaries(){
   const [sales,purchases,expenses,stored]=await Promise.all([getAllRecords("sales"),getAllRecords("purchases"),getAllRecords("expenses"),getAllRecords("dailySummaries")]);
-  const keys=new Set([...sales,...purchases,...expenses].map(r=>localDateKey(r.date)).filter(Boolean));keys.add(localDateKey());
+  const keys=new Set([...sales,...purchases,...expenses].map(r=>localDateKey(r.date)).filter(Boolean));stored.forEach(r=>keys.add(r.dateKey));keys.add(localDateKey());
   for(const dateKey of keys){
     const s=sales.filter(r=>localDateKey(r.date)===dateKey),p=purchases.filter(r=>localDateKey(r.date)===dateKey),e=expenses.filter(r=>localDateKey(r.date)===dateKey);
     const totalSales=s.reduce((a,r)=>a+(Number(r.saleAmount)||0),0),grossProfit=s.reduce((a,r)=>a+(Number(r.profit)||0),0),totalExpenses=e.reduce((a,r)=>a+(Number(r.amount)||0),0),totalPurchases=p.reduce((a,r)=>a+(Number(r.totalCost)||0),0);
