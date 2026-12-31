@@ -30,11 +30,19 @@ async function getProducts() {
 }
 
 async function removeProduct(id) {
-  return deleteRecord("products", Number(id));
+  const products = await getProducts();
+  const product = products.find(item => Number(item.id) === Number(id));
+  if (!product) throw new Error("Ba a samu wannan kaya ba.");
+  // Keep the product record so older sales and purchases remain linked and auditable.
+  return saveRecord("products", {
+    ...product,
+    archived: true,
+    archivedAt: new Date().toISOString()
+  });
 }
 
 async function displayProducts() {
-  const products = await getProducts();
+  const products = (await getProducts()).filter(product => !product.archived);
   const list = document.getElementById("productList");
   list.innerHTML = "";
   if (!products.length) {
@@ -80,6 +88,34 @@ async function displayProducts() {
     const photoInput=document.createElement("input"); photoInput.type="file"; photoInput.accept="image/*"; photoInput.style.cssText="font-size:12px;padding:5px;margin-top:4px;";
     photoInput.addEventListener("change",async()=>{const file=photoInput.files&&photoInput.files[0];if(!file)return;try{const photo=await compressProductPhoto(file);await saveRecord("products",{...product,photo});await displayProducts();}catch(e){alert("Photo error: "+e.message);}});
     item.append(photoLabel,photoInput);
+
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex;justify-content:flex-end;margin-top:12px;";
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "Delete Product";
+    deleteButton.setAttribute("aria-label", "Delete " + product.name);
+    deleteButton.style.cssText = "width:auto;min-width:112px;padding:9px 14px;background:#b42318;color:#fff;border:0;border-radius:8px;font-weight:700;font-size:13px;";
+    deleteButton.addEventListener("click", async () => {
+      const confirmed = confirm(
+        "Kana tabbatar kana son cire \"" + product.name + "\" daga Products & Stock?\n\n" +
+        "Ba za a sake nuna shi a stock ko wajen sabon sale/purchase ba. " +
+        "Tsoffin tarihin saye da sayarwa za su ci gaba da kasancewa."
+      );
+      if (!confirmed) return;
+      try {
+        await removeProduct(product.id);
+        await displayProducts();
+        if (typeof displaySalesProducts === "function") await displaySalesProducts();
+        if (typeof displayPurchaseProducts === "function") await displayPurchaseProducts();
+        if (typeof updateDashboard === "function") await updateDashboard();
+        alert("An cire kayan daga jerin Products & Stock. Tarihin kasuwancinsa yana nan.");
+      } catch (error) {
+        alert("Ba a iya cire kayan ba: " + error.message);
+      }
+    });
+    actions.appendChild(deleteButton);
+    item.appendChild(actions);
     list.appendChild(item);
   });
 }
