@@ -56,7 +56,8 @@ async function displayProducts() {
         : { label: "IN STOCK", color: "#067647", background: "#ecfdf3", border: "#abefc6" };
 
     const item = document.createElement("div");
-    item.className = "product-stock-card";\n    item.style.cssText = "padding:14px;margin:10px 0;border:1px solid " + status.border + ";border-left:6px solid " + status.color + ";border-radius:12px;background:" + status.background + ";box-shadow:0 2px 8px #0000000c;";
+    item.className = "product-stock-card";
+    item.style.cssText = "padding:14px;margin:10px 0;border:1px solid " + status.border + ";border-left:6px solid " + status.color + ";border-radius:12px;background:" + status.background + ";box-shadow:0 2px 8px #0000000c;";
     if (product.photo) { const photo=document.createElement("img"); photo.src=product.photo; photo.alt=product.name; photo.style.cssText="width:100%;height:130px;object-fit:contain;border-radius:9px;background:#fff;margin-bottom:8px;"; item.appendChild(photo); }
     const heading = document.createElement("div");
     heading.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
