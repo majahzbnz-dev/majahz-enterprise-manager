@@ -23,7 +23,9 @@ async function recordPurchase(productId, quantity, totalCost, paymentMethod = "C
 
   const purchaseRecord = {
     productId: product.id, productName: product.name, quantity: qty,
-    unit: product.unit, totalCost: cost, paymentMethod, date: now
+    unit: product.unit, totalCost: cost, paymentMethod, date: now,
+    priorQuantity: oldQuantity, priorCostPrice: oldCost,
+    priorStockInMudu: product.stockInMudu ?? (product.unit === "Bag" ? oldQuantity * muduPerBag : null)
   };
 
   await runAtomicTransaction(["products", "purchases", "transactions"], transaction => {
@@ -77,8 +79,11 @@ async function displayPurchaseHistory() {
   list.innerHTML = "";
   if (!purchases.length) { list.textContent = "No purchases recorded yet."; return; }
   purchases.slice().reverse().forEach(purchase => {
-    const item = document.createElement("p");
-    item.textContent = `${purchase.productName} | ${purchase.quantity} ${purchase.unit} | ₦${Number(purchase.totalCost || 0).toLocaleString("en-NG")} | ${purchase.paymentMethod || "Legacy / Not specified"}`;
+    const item = document.createElement("div");
+    const details=document.createElement("p");
+    details.textContent = `${new Date(purchase.date || Date.now()).toLocaleString("en-NG")} | ${purchase.productName} | ${purchase.quantity} ${purchase.unit} | ₦${Number(purchase.totalCost || 0).toLocaleString("en-NG")} | ${purchase.paymentMethod || "Legacy / Not specified"}`;
+    item.appendChild(details);
+    if(typeof addHistoryDeleteButton==="function")addHistoryDeleteButton(item,"purchase",purchase.id,"Purchase");
     list.appendChild(item);
   });
 }
