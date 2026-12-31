@@ -1,64 +1,42 @@
-
-async function recordPurchase(productId, quantity, totalCost) {
+async function recordPurchase(productId, quantity, totalCost, paymentMethod = "Cash") {
   const products = await getProducts();
+  const product = products.find(item => Number(item.id) === Number(productId));
+  if (!product) throw new Error("Ba a samu wannan kaya ba.");
 
-  const product = products.find(
-    item => Number(item.id) === Number(productId)
-  );
-
-  if (!product) {
-    throw new Error("Ba a samu wannan kaya ba.");
-  }
-
-  const qty = Number(quantity);
-  const cost = Number(totalCost);
-
-  if (qty <= 0 || cost <= 0) {
+  const qty = Number(quantity), cost = Number(totalCost);
+  if (!Number.isFinite(qty) || !Number.isFinite(cost) || qty <= 0 || cost <= 0) {
     throw new Error("Shigar da adadi da kuɗi masu inganci.");
+  }
+  if (!["Cash", "Transfer", "POS"].includes(paymentMethod)) {
+    throw new Error("Zaɓi hanyar biyan kuɗi.");
   }
 
   const oldQuantity = Number(product.quantity) || 0;
   const oldCost = Number(product.costPrice) || 0;
-
   const newQuantity = oldQuantity + qty;
-  const averageCost =
-    ((oldQuantity * oldCost) + cost) / newQuantity;
-
+  const averageCost = ((oldQuantity * oldCost) + cost) / newQuantity;
   const muduPerBag = Number(product.muduPerBag) || 21;
+  const stockInMudu = product.unit === "Bag"
+    ? Number(product.stockInMudu ?? oldQuantity * muduPerBag) + qty * muduPerBag
+    : product.stockInMudu;
 
-  let stockInMudu = product.stockInMudu;
-
-  if (product.unit === "Bag") {
-    stockInMudu =
-      Number(product.stockInMudu ?? oldQuantity * muduPerBag)
-      + (qty * muduPerBag);
-  }
-
-  await saveRecord("products", {
-    ...product,
-    quantity: newQuantity,
-    costPrice: averageCost,
-    stockInMudu
+  await saveRecord("products", { ...product, quantity: newQuantity, costPrice: averageCost, stockInMudu });
+  const purchaseId = await saveRecord("purchases", {
+    productId: product.id, productName: product.name, quantity: qty,
+    unit: product.unit, totalCost: cost, paymentMethod, date: new Date().toISOString()
   });
-
-  await saveRecord("purchases", {
-    productId: product.id,
-    productName: product.name,
-    quantity: qty,
-    unit: product.unit,
-    totalCost: cost,
-    date: new Date().toISOString()
-  });
-
+  await addAccountTransaction(
+    accountForPaymentMethod(paymentMethod), "out", cost,
+    "Purchase", `Purchase: ${product.name}`, "purchase", purchaseId
+  );
   return { newQuantity, averageCost };
 }
 
 async function displayPurchaseProducts() {
   const products = await getProducts();
   const select = document.getElementById("purchaseProduct");
-
+  if (!select) return;
   select.innerHTML = '<option value="">Choose product</option>';
-
   products.forEach(product => {
     const option = document.createElement("option");
     option.value = product.id;
@@ -70,54 +48,34 @@ async function displayPurchaseProducts() {
 async function displayPurchaseHistory() {
   const purchases = await getAllRecords("purchases");
   const list = document.getElementById("purchaseList");
-
+  if (!list) return;
   list.innerHTML = "";
-
-  if (purchases.length === 0) {
-    list.textContent = "No purchases recorded yet.";
-    return;
-  }
-
+  if (!purchases.length) { list.textContent = "No purchases recorded yet."; return; }
   purchases.slice().reverse().forEach(purchase => {
     const item = document.createElement("p");
-
-    item.textContent =
-      `${purchase.productName} | ${purchase.quantity} ${purchase.unit} | ₦${purchase.totalCost}`;
-
+    item.textContent = `${purchase.productName} | ${purchase.quantity} ${purchase.unit} | ₦${Number(purchase.totalCost || 0).toLocaleString("en-NG")} | ${purchase.paymentMethod || "Legacy / Not specified"}`;
     list.appendChild(item);
   });
 }
 
-document.getElementById("purchaseForm").addEventListener(
-  "submit",
-  async function(event) {
-    event.preventDefault();
-
-    try {
-      const result = await recordPurchase(
-        document.getElementById("purchaseProduct").value,
-        document.getElementById("purchaseQuantity").value,
-        document.getElementById("purchaseCost").value
-      );
-
-      this.reset();
-
-      await displayPurchaseProducts();
-      await displayPurchaseHistory();
-      await displayProducts();
-      if (typeof updateDashboard === "function") {
-  await updateDashboard();
-}
-
-    alert(
-        "Purchase recorded successfully!\n" +
-        "New stock: " + result.newQuantity
-      );
-    } catch (error) {
-      alert("Error: " + error.message);
-    }
-  }
-);
+document.getElementById("purchaseForm").addEventListener("submit", async function(event) {
+  event.preventDefault();
+  try {
+    const result = await recordPurchase(
+      document.getElementById("purchaseProduct").value,
+      document.getElementById("purchaseQuantity").value,
+      document.getElementById("purchaseCost").value,
+      document.getElementById("purchasePaymentMethod").value
+    );
+    this.reset();
+    await displayPurchaseProducts();
+    await displayPurchaseHistory();
+    await displayProducts();
+    if (typeof updateDashboard === "function") await updateDashboard();
+    if (typeof refreshCashManagement === "function") await refreshCashManagement();
+    alert("Purchase recorded successfully! New stock: " + result.newQuantity);
+  } catch (error) { alert("Error: " + error.message); }
+});
 
 displayPurchaseProducts();
 displayPurchaseHistory();
