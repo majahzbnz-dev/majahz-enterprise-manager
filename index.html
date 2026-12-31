@@ -379,6 +379,17 @@
 
     </div>
 
+    <!-- DATA BACKUP & RESTORE -->
+    <div class="section">
+      <h3>Data Backup & Restore</h3>
+      <p>Sauke cikakken backup na products, sales, purchases, expenses, debts da cash ledger. Ajiye fayil ɗin a wuri mai aminci.</p>
+      <button type="button" id="exportBackupButton">Download Full Data Backup</button>
+      <hr>
+      <label for="importBackupFile">Restore from Backup File (JSON)</label>
+      <input type="file" id="importBackupFile" accept=".json,application/json">
+      <small>Restore zai maye gurbin duk bayanan app na yanzu. Ka fara sauke backup kafin restore.</small>
+    </div>
+
     <!-- CASH AND DIGITAL MANAGEMENT -->
     <div class="section">
       <h3>Cash & Digital Management</h3>
@@ -431,6 +442,7 @@
   <script src="./debts.js"></script>
   <script src="./dashboard.js"></script>
   <script src="./cashbook.js"></script>
+  <script src="./backup.js"></script>
 
   <script>
     if ("serviceWorker" in navigator) {
