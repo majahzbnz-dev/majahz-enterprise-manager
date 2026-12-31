@@ -41,6 +41,30 @@ async function removeProduct(id) {
   });
 }
 
+async function addStockDirectly(productId, amount) {
+  const products = await getProducts();
+  const product = products.find(item => Number(item.id) === Number(productId) && !item.archived);
+  if (!product) throw new Error("Ba a samu wannan kaya ba.");
+  const added = Number(amount);
+  if (!Number.isFinite(added) || added <= 0) throw new Error("Shigar da adadin kaya mai inganci.");
+  const isBag = (product.unit || "Bag") === "Bag";
+  const currentStock = isBag
+    ? Number(product.stockInMudu ?? Number(product.quantity || 0) * (Number(product.muduPerBag) || 21))
+    : Number(product.quantity || 0);
+  const now = new Date().toISOString();
+  const updated = {
+    ...product,
+    quantity: isBag ? (currentStock + added) / (Number(product.muduPerBag) || 21) : currentStock + added,
+    ...(isBag ? { stockInMudu: currentStock + added } : {}),
+    stockAdjustments: [
+      ...(Array.isArray(product.stockAdjustments) ? product.stockAdjustments : []),
+      { type: "add", quantity: added, unit: isBag ? "Mudu" : (product.unit || "Piece"), date: now, method: "Direct stock update" }
+    ]
+  };
+  await saveRecord("products", updated);
+  return { stock: currentStock + added, unit: isBag ? "Mudu" : (product.unit || "Piece") };
+}
+
 async function displayProducts() {
   const products = (await getProducts()).filter(product => !product.archived);
   const list = document.getElementById("productList");
@@ -91,6 +115,29 @@ async function displayProducts() {
 
     const actions = document.createElement("div");
     actions.style.cssText = "display:flex;justify-content:flex-end;margin-top:12px;";
+    const addStockButton = document.createElement("button");
+    addStockButton.type = "button";
+    addStockButton.textContent = "＋ Add Stock";
+    addStockButton.style.cssText = "width:auto;min-width:112px;padding:9px 14px;background:#123c2c;color:#fff;border:0;border-radius:8px;font-weight:700;font-size:13px;";
+    addStockButton.addEventListener("click", async () => {
+      const unitName = isBag ? "Mudu" : (product.unit || "Piece");
+      const entered = prompt("Shigar da yawan " + unitName + " da kake son ƙarawa cikin " + product.name + ":");
+      if (entered === null) return;
+      const amount = Number(entered);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        alert("Shigar da adadi mai inganci wanda ya fi sifili.");
+        return;
+      }
+      try {
+        const result = await addStockDirectly(product.id, amount);
+        await displayProducts();
+        if (typeof displaySalesProducts === "function") await displaySalesProducts();
+        if (typeof updateDashboard === "function") await updateDashboard();
+        alert("An ƙara stock cikin nasara. Sabon stock: " + result.stock.toLocaleString("en-NG") + " " + result.unit + ".");
+      } catch (error) {
+        alert("Ba a iya ƙara stock ba: " + error.message);
+      }
+    });
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.textContent = "Delete Product";
@@ -114,7 +161,10 @@ async function displayProducts() {
         alert("Ba a iya cire kayan ba: " + error.message);
       }
     });
-    actions.appendChild(deleteButton);
+    actions.style.justifyContent = "space-between";
+    actions.flexWrap = "wrap";
+    actions.gap = "8px";
+    actions.append(addStockButton, deleteButton);
     item.appendChild(actions);
     list.appendChild(item);
   });
