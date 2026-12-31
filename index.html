@@ -185,6 +185,11 @@
     </div>
 
 
+
+
+    </div>
+
+
     <div id="dashboardMenu" class="dashboard-menu" aria-label="Business sections">
       <button class="menu-tile" type="button" data-open="overviewSection"><strong>📊 Business Overview</strong><span>Money, sales, profit and balances</span></button>
       <button class="menu-tile" type="button" data-open="productsSection"><strong>📦 Products & Stock</strong><span>Products, quantity and alerts</span></button>
@@ -196,11 +201,9 @@
       <button class="menu-tile" type="button" data-open="backupSection"><strong>💾 Backup & Restore</strong><span>Protect business records</span></button>
     </div>
 
-    </div>
-
     <!-- PRODUCTS AND STOCK -->
 
-    <div class="section">
+    <div class="section" id="productsSection">
       <h3>Products & Stock</h3>
 
       <form id="productForm">
@@ -251,7 +254,7 @@
 
     <!-- SALES -->
 
-    <div class="section">
+    <div class="section" id="salesSection">
       <h3>Sales</h3>
 
       <form id="salesForm">
@@ -292,7 +295,7 @@
 
     <!-- PURCHASES -->
 
-    <div class="section">
+    <div class="section" id="purchasesSection">
       <h3>Purchases</h3>
 
       <form id="purchaseForm">
@@ -326,7 +329,7 @@
 
     <!-- EXPENSES -->
 
-    <div class="section">
+    <div class="section" id="expensesSection">
       <h3>Expenses Management</h3>
 
       <form id="expenseForm">
@@ -366,7 +369,7 @@
 
     <!-- CREDIT AND OUTSTANDING -->
 
-    <div class="section">
+    <div class="section" id="debtsSection">
       <h3>Credit & Outstanding Management</h3>
 
       <h4>Record New Customer Debt</h4>
@@ -422,7 +425,7 @@
     </div>
 
     <!-- DATA BACKUP & RESTORE -->
-    <div class="section">
+    <div class="section" id="backupSection">
       <h3>Data Backup & Restore</h3>
       <p>Sauke cikakken backup na products, sales, purchases, expenses, debts da cash ledger. Ajiye fayil ɗin a wuri mai aminci.</p>
       <button type="button" id="exportBackupButton">Download Full Data Backup</button>
@@ -433,7 +436,7 @@
     </div>
 
     <!-- CASH AND DIGITAL MANAGEMENT -->
-    <div class="section">
+    <div class="section" id="cashSection">
       <h3>Cash & Digital Management</h3>
       <p>Shigar ko gyara opening balance na kowane asusu. Cash an fara cika shi da ₦1,250,000; za ka iya canza adadin kafin ka adana.</p>
       <form id="openingBalanceForm">
@@ -530,7 +533,7 @@
           back.textContent = "← Dashboard";
           back.addEventListener("click", showDashboard);
           bar.appendChild(back);
-          bar.appendChild(heading);
+          bar.appendChild(heading.cloneNode(true));
           section.insertBefore(bar, section.firstChild);
         }
         window.scrollTo(0, 0);
