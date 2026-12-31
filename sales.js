@@ -104,13 +104,16 @@ async function getSales() {
   return getAllRecords("sales");
 }
 
-async function displaySalesProducts() {
+async function displaySalesProducts(searchTerm = "") {
   const products = (await getProducts()).filter(product => !product.archived);
   const select = document.getElementById("saleProduct");
   if (!select) return;
   window.__majahzProductsForSale = products;
+  const previousValue = select.value;
+  const term = String(searchTerm || document.getElementById("saleProductSearch")?.value || "").trim().toLocaleLowerCase();
+  const filtered = products.filter(product => String(product.name || "").toLocaleLowerCase().includes(term));
   select.innerHTML = '<option value="">Choose product</option>';
-  products.forEach(product => {
+  filtered.forEach(product => {
     const option = document.createElement("option");
     option.value = product.id;
     const isBag = (product.unit || "Bag") === "Bag";
@@ -118,6 +121,13 @@ async function displaySalesProducts() {
     option.textContent = `${product.name} (${stock} ${isBag ? "Mudu" : product.unit})`;
     select.appendChild(option);
   });
+  if (previousValue && filtered.some(product => Number(product.id) === Number(previousValue))) select.value = previousValue;
+  if (filtered.length === 0 && term) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No matching product found";
+    select.appendChild(option);
+  }
   updateSaleQuantityLabel();
 }
 
@@ -187,6 +197,9 @@ function toggleCreditSaleFields() {
   if (name) name.required = isCredit;
 }
 document.getElementById("salePaymentMethod")?.addEventListener("change", toggleCreditSaleFields);
+document.getElementById("saleProductSearch")?.addEventListener("input", event => {
+  displaySalesProducts(event.target.value);
+});
 document.getElementById("saleProduct")?.addEventListener("change", updateSaleQuantityLabel);
 toggleCreditSaleFields();
 displaySalesProducts();
