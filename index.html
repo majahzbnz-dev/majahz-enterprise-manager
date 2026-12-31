@@ -494,5 +494,56 @@
     }
   </script>
 
+
+  <script>
+    // Show one module at a time; the home screen contains only tappable boxes.
+    (function () {
+      const menu = document.getElementById("dashboardMenu");
+      const sections = [
+        "overviewSection", "productsSection", "salesSection", "purchasesSection",
+        "expensesSection", "debtsSection", "cashSection", "backupSection"
+      ].map(id => document.getElementById(id)).filter(Boolean);
+
+      function showDashboard() {
+        sections.forEach(section => {
+          section.classList.remove("active-section");
+          const bar = section.querySelector(".section-topbar");
+          if (bar) bar.remove();
+        });
+        menu.classList.remove("home-hidden");
+        window.scrollTo(0, 0);
+      }
+
+      function openSection(section) {
+        menu.classList.add("home-hidden");
+        sections.forEach(item => {
+          item.classList.toggle("active-section", item === section);
+          const oldBar = item.querySelector(".section-topbar");
+          if (oldBar) oldBar.remove();
+        });
+        const heading = section.querySelector("h3");
+        if (heading) {
+          const bar = document.createElement("div");
+          bar.className = "section-topbar";
+          const back = document.createElement("button");
+          back.type = "button";
+          back.textContent = "← Dashboard";
+          back.addEventListener("click", showDashboard);
+          bar.appendChild(back);
+          bar.appendChild(heading);
+          section.insertBefore(bar, section.firstChild);
+        }
+        window.scrollTo(0, 0);
+      }
+
+      menu.addEventListener("click", event => {
+        const tile = event.target.closest("[data-open]");
+        if (!tile) return;
+        const section = document.getElementById(tile.dataset.open);
+        if (section) openSection(section);
+      });
+    })();
+  </script>
+
 </body>
 </html>
