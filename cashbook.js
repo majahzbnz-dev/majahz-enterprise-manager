@@ -96,8 +96,8 @@ async function displayCashLedger() {
   transactions.slice().sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 40).forEach(tx => {
     const item = document.createElement("p");
     const sign = tx.direction === "out" ? "−" : "+";
-    item.textContent = `${new Date(tx.date).toLocaleDateString()} | ${ACCOUNT_NAMES[tx.account] || tx.account} | ${tx.category} | ${sign}₦${(Number(tx.amount) || 0).toLocaleString("en-NG", {minimumFractionDigits:2})} | ${tx.description || ""}`;
-    list.appendChild(item);
+    item.textContent = `${new Date(tx.date).toLocaleString("en-NG")} | ${ACCOUNT_NAMES[tx.account] || tx.account} | ${tx.category} | ${sign}₦${(Number(tx.amount) || 0).toLocaleString("en-NG", {minimumFractionDigits:2})} | ${tx.description || ""}`;
+    if (typeof addHistoryDeleteButton === "function" && ["debt_payment","adjustment","opening_balance"].includes(tx.referenceType)) { const wrapper=document.createElement("div"); wrapper.appendChild(item); addHistoryDeleteButton(wrapper,"transaction",tx.id,"Transaction"); list.appendChild(wrapper); } else list.appendChild(item);
   });
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "majahz-enterprise-v16";
+const CACHE_NAME = "majahz-enterprise-v17";
 
 const FILES_TO_CACHE = [
   "./",
@@ -13,7 +13,9 @@ const FILES_TO_CACHE = [
   "./debts.js",
   "./dashboard.js",
   "./cashbook.js",
-  "./backup.js"
+  "./backup.js",
+  "./history.js",
+  "./daily-reports.js"
 ];
 
 self.addEventListener("install", event => {

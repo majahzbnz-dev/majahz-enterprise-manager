@@ -36,8 +36,11 @@ async function displayExpenses() {
   list.innerHTML = "";
   if (!expenses.length) { list.textContent = "No expenses recorded yet."; return; }
   expenses.slice().reverse().forEach(expense => {
-    const item = document.createElement("p");
-    item.textContent = `${expense.category} | ${expense.description} | ₦${Number(expense.amount || 0).toLocaleString("en-NG")} | ${expense.paymentMethod || "Legacy / Not specified"}`;
+    const item = document.createElement("div");
+    const details=document.createElement("p");
+    details.textContent = `${new Date(expense.date || Date.now()).toLocaleString("en-NG")} | ${expense.category} | ${expense.description} | ₦${Number(expense.amount || 0).toLocaleString("en-NG")} | ${expense.paymentMethod || "Legacy / Not specified"}`;
+    item.appendChild(details);
+    if(typeof addHistoryDeleteButton==="function")addHistoryDeleteButton(item,"expense",expense.id,"Expense");
     list.appendChild(item);
   });
 }

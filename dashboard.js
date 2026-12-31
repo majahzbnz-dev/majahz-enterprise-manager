@@ -72,6 +72,7 @@ async function updateDashboard() {
       }
     });
     if (typeof refreshCashManagement === "function") await refreshCashManagement();
+    if (typeof refreshDailySummaries === "function") await refreshDailySummaries();
 
   } catch (error) {
     console.error("Dashboard error:", error);
