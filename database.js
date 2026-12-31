@@ -137,17 +137,42 @@ async function deleteRecord(storeName, id) {
 
 // Export and restore the complete local business database without changing its schema.
 async function createDatabaseBackup() {
-  const data = {};
-  for (const storeName of STORES) {
-    data[storeName] = await getAllRecords(storeName);
-  }
-  return {
-    format: "MAJAHZ_ENTERPRISE_BACKUP",
-    databaseName: DB_NAME,
-    databaseVersion: DB_VERSION,
-    exportedAt: new Date().toISOString(),
-    stores: data
-  };
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORES, "readonly");
+    const data = {};
+    let completed = 0;
+
+    transaction.oncomplete = () => {
+      db.close();
+      resolve({
+        format: "MAJAHZ_ENTERPRISE_BACKUP",
+        databaseName: DB_NAME,
+        databaseVersion: DB_VERSION,
+        exportedAt: new Date().toISOString(),
+        stores: data
+      });
+    };
+    transaction.onerror = () => {
+      db.close();
+      reject(transaction.error || new Error("An kasa karanta bayanan backup."));
+    };
+    transaction.onabort = () => {
+      db.close();
+      reject(transaction.error || new Error("An soke aikin backup."));
+    };
+
+    STORES.forEach(storeName => {
+      const request = transaction.objectStore(storeName).getAll();
+      request.onsuccess = () => {
+        data[storeName] = request.result;
+        completed += 1;
+      };
+      request.onerror = () => {
+        try { transaction.abort(); } catch (_) {}
+      };
+    });
+  });
 }
 
 async function restoreDatabaseBackup(backup) {
