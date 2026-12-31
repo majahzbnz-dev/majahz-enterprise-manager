@@ -1,5 +1,5 @@
 const DB_NAME = "MAJAHZ_ENTERPRISE_DB";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 const STORES = [
   "products",
@@ -9,7 +9,8 @@ const STORES = [
   "debts",
   "deliveries",
   "transactions",
-  "supplierDebts"
+  "supplierDebts",
+  "dailySummaries"
 ];
 
 function openDatabase() {
