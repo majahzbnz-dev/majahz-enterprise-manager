@@ -201,11 +201,13 @@ if (debtPaymentForm) {
     event.preventDefault();
 
     try {
-      await recordDebtPayment(
-        document.getElementById("debtSelect").value,
-        document.getElementById("debtPaymentAmount").value,
-        document.getElementById("debtPaymentMethod").value
-      );
+      const selectedDebtId = document.getElementById("debtSelect").value;
+      const paymentAmount = Number(document.getElementById("debtPaymentAmount").value);
+      const paymentMethod = document.getElementById("debtPaymentMethod").value;
+      const updatedDebt = await recordDebtPayment(selectedDebtId, paymentAmount, paymentMethod);
+      if (typeof printMajahzReceipt === "function") {
+        await printMajahzReceipt({ type: "DEBT PAYMENT RECEIPT", date: updatedDebt.updatedAt, customerName: updatedDebt.customerName, customerPhone: updatedDebt.phone || "", lines: [{ name: "Biyan bashin", quantity: 1, unit: "Payment", amount: paymentAmount }], total: paymentAmount, paid: paymentAmount, balance: updatedDebt.balance, paymentMethod, reference: "DEBT-" + updatedDebt.id, originalDebt: updatedDebt.originalAmount });
+      }
 
       this.reset();
       await displayDebts();
