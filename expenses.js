@@ -1,67 +1,49 @@
-
-async function recordExpense(category, description, amount) {
+async function recordExpense(category, description, amount, paymentMethod = "Cash") {
   const value = Number(amount);
-
-  if (!category || value <= 0) {
+  if (!category || !Number.isFinite(value) || value <= 0) {
     throw new Error("Shigar da nau'in kashe kuɗi da adadi mai inganci.");
   }
+  if (!["Cash", "Transfer", "POS"].includes(paymentMethod)) throw new Error("Zaɓi hanyar biyan kuɗi.");
 
   const record = {
-    category,
-    description: description.trim(),
-    amount: value,
-    date: new Date().toISOString()
+    category, description: String(description || "").trim(),
+    amount: value, paymentMethod, date: new Date().toISOString()
   };
-
-  return saveRecord("expenses", record);
+  const expenseId = await saveRecord("expenses", record);
+  await addAccountTransaction(
+    accountForPaymentMethod(paymentMethod), "out", value,
+    "Expense", `${category}: ${record.description}`, "expense", expenseId
+  );
+  return expenseId;
 }
 
 async function displayExpenses() {
   const expenses = await getAllRecords("expenses");
   const list = document.getElementById("expenseList");
-
+  if (!list) return;
   list.innerHTML = "";
-
-  if (expenses.length === 0) {
-    list.textContent = "No expenses recorded yet.";
-    return;
-  }
-
+  if (!expenses.length) { list.textContent = "No expenses recorded yet."; return; }
   expenses.slice().reverse().forEach(expense => {
     const item = document.createElement("p");
-
-    item.textContent =
-      `${expense.category} | ${expense.description} | ₦${expense.amount}`;
-
+    item.textContent = `${expense.category} | ${expense.description} | ₦${Number(expense.amount || 0).toLocaleString("en-NG")} | ${expense.paymentMethod || "Legacy / Not specified"}`;
     list.appendChild(item);
   });
 }
 
-document.getElementById("expenseForm").addEventListener(
-  "submit",
-  async function(event) {
-    event.preventDefault();
-
-    try {
-      await recordExpense(
-        document.getElementById("expenseCategory").value,
-        document.getElementById("expenseDescription").value,
-        document.getElementById("expenseAmount").value
-      );
-
-      this.reset();
-
+document.getElementById("expenseForm").addEventListener("submit", async function(event) {
+  event.preventDefault();
+  try {
+    await recordExpense(
+      document.getElementById("expenseCategory").value,
+      document.getElementById("expenseDescription").value,
+      document.getElementById("expenseAmount").value,
+      document.getElementById("expensePaymentMethod").value
+    );
+    this.reset();
     await displayExpenses();
-
-if (typeof updateDashboard === "function") {
-  await updateDashboard();
-}
-      alert("Expense recorded successfully!");
-    } catch (error) {
-      alert("Error: " + error.message);
-    }
-  }
-);
-
+    if (typeof updateDashboard === "function") await updateDashboard();
+    if (typeof refreshCashManagement === "function") await refreshCashManagement();
+    alert("Expense recorded successfully!");
+  } catch (error) { alert("Error: " + error.message); }
+});
 displayExpenses();
-
