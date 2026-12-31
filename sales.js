@@ -131,12 +131,15 @@ async function displaySalesHistory() {
     return;
   }
   sales.slice().reverse().forEach(sale => {
-    const item = document.createElement("p");
+    const item = document.createElement("div");
     const method = sale.paymentMethod || "Legacy / Not specified";
     const customer = sale.customerName ? ` | Customer: ${sale.customerName}` : "";
     const quantity = sale.quantity ?? sale.quantityMudu ?? 0;
     const unit = sale.unit || "Mudu";
-    item.textContent = `${sale.productName} | ${quantity} ${unit} | ₦${Number(sale.saleAmount || 0).toLocaleString("en-NG")} | ${method}${customer} | Profit: ₦${Number(sale.profit || 0).toLocaleString("en-NG")}`;
+    const details=document.createElement("p");
+    details.textContent = `${new Date(sale.date || Date.now()).toLocaleString("en-NG")} | ${sale.productName} | ${quantity} ${unit} | ₦${Number(sale.saleAmount || 0).toLocaleString("en-NG")} | ${method}${customer} | Profit: ₦${Number(sale.profit || 0).toLocaleString("en-NG")}`;
+    item.appendChild(details);
+    if(typeof addHistoryDeleteButton==="function")addHistoryDeleteButton(item,"sale",sale.id,"Sale");
     list.appendChild(item);
   });
 }
