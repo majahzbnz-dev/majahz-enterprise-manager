@@ -198,6 +198,7 @@
       <button class="menu-tile" type="button" data-open="expensesSection"><strong>💸 Expenses</strong><span>Business spending</span></button>
       <button class="menu-tile" type="button" data-open="debtsSection"><strong>👥 Credit & Debts</strong><span>Customers and repayments</span></button>
       <button class="menu-tile" type="button" data-open="cashSection"><strong>🏦 Cash & Digital</strong><span>Cash, bank and POS balances</span></button>
+      <button class="menu-tile" type="button" data-open="dailyReportsSection"><strong>📅 Daily Reports</strong><span>Sales, profit and expenses by day</span></button>
       <button class="menu-tile" type="button" data-open="backupSection"><strong>💾 Backup & Restore</strong><span>Protect business records</span></button>
     </div>
 
@@ -235,6 +236,9 @@
         <label>Mudu per Bag</label>
         <input id="muduPerBag" type="number"
           min="1" value="21" required>
+
+        <label>Product Photo (optional)</label>
+        <input id="productPhoto" type="file" accept="image/*">
 
         <label>Low Stock Alert Level (Mudu for Bag products)</label>\n        <input id="productLowStockThreshold" type="number" min="0" step="any" value="5" required>\n\n        <label>Cost Price (₦)</label>
         <input id="productCost" type="number"
@@ -424,6 +428,8 @@
 
     </div>
 
+    <div class="section" id="dailyReportsSection"><h3>Daily Reports</h3><p>Rahoton kowace rana yana sabunta kansa kuma yana ci gaba da kasancewa a cikin app.</p><div id="dailySummaryList"></div></div>
+
     <!-- DATA BACKUP & RESTORE -->
     <div class="section" id="backupSection">
       <h3>Data Backup & Restore</h3>
@@ -488,6 +494,8 @@
   <script src="./dashboard.js"></script>
   <script src="./cashbook.js"></script>
   <script src="./backup.js"></script>
+  <script src="./history.js"></script>
+  <script src="./daily-reports.js"></script>
 
   <script>
     if ("serviceWorker" in navigator) {
@@ -504,7 +512,7 @@
       const menu = document.getElementById("dashboardMenu");
       const sections = [
         "overviewSection", "productsSection", "salesSection", "purchasesSection",
-        "expensesSection", "debtsSection", "cashSection", "backupSection"
+        "expensesSection", "debtsSection", "cashSection", "dailyReportsSection", "backupSection"
       ].map(id => document.getElementById(id)).filter(Boolean);
 
       function showDashboard() {
