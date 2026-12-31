@@ -30,10 +30,10 @@ async function updateDashboard() {
     const totalProducts = products.length;
 
     const totalStock = products.reduce((sum, product) => {
+      if ((product.unit || "Bag") !== "Bag") return sum;
       return sum + Number(
         product.stockInMudu ??
-        (Number(product.quantity) *
-        (Number(product.muduPerBag) || 21))
+        (Number(product.quantity) * (Number(product.muduPerBag) || 21))
       );
     }, 0);
 
