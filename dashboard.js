@@ -30,10 +30,10 @@ async function updateDashboard() {
     const totalProducts = products.length;
 
     const totalStock = products.reduce((sum, product) => {
+      if ((product.unit || "Bag") !== "Bag") return sum;
       return sum + Number(
         product.stockInMudu ??
-        (Number(product.quantity) *
-        (Number(product.muduPerBag) || 21))
+        (Number(product.quantity) * (Number(product.muduPerBag) || 21))
       );
     }, 0);
 
@@ -47,7 +47,7 @@ async function updateDashboard() {
     );
 
     const values = {
-      totalMoney: totalSales - totalExpenses,
+      totalMoney: (await getAccountBalances()).total,
       totalProducts,
       totalStock,
       totalSales,
@@ -71,6 +71,7 @@ async function updateDashboard() {
         element.textContent = moneyFormat(value);
       }
     });
+    if (typeof refreshCashManagement === "function") await refreshCashManagement();
 
   } catch (error) {
     console.error("Dashboard error:", error);

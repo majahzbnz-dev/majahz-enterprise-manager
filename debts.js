@@ -29,31 +29,23 @@ async function getDebts() {
   return getAllRecords("debts");
 }
 
-async function recordDebtPayment(debtId, amount) {
-  const debts = await getDebts();
-
-  const debt = debts.find(
-    item => Number(item.id) === Number(debtId)
-  );
-
-  if (!debt) {
-    throw new Error("Ba a samu bashin wannan kwastoma ba.");
+async function recordDebtPayment(debtId, amount, paymentMethod = "Cash") {
+  if (!["Cash", "Transfer", "POS"].includes(paymentMethod)) {
+    throw new Error("Zaɓi hanyar karɓar kuɗi.");
   }
+  const debts = await getDebts();
+  const debt = debts.find(item => Number(item.id) === Number(debtId));
+  if (!debt) throw new Error("Ba a samu bashin wannan kwastoma ba.");
 
   const payment = Number(amount);
   const balance = Number(debt.balance ?? debt.originalAmount);
-
   if (!Number.isFinite(payment) || payment <= 0) {
     throw new Error("Shigar da adadin kuɗin da aka biya.");
   }
-
-  if (payment > balance) {
-    throw new Error("Kuɗin da aka biya ya fi ragowar bashi.");
-  }
+  if (payment > balance) throw new Error("Kuɗin da aka biya ya fi ragowar bashi.");
 
   const newPaidAmount = Number(debt.paidAmount || 0) + payment;
   const newBalance = balance - payment;
-
   const updatedDebt = {
     ...debt,
     paidAmount: newPaidAmount,
@@ -61,14 +53,31 @@ async function recordDebtPayment(debtId, amount) {
     status: newBalance === 0 ? "Paid" : "Partly Paid",
     updatedAt: new Date().toISOString()
   };
+  const now = new Date().toISOString();
 
-  await saveRecord("debts", updatedDebt);
-
+  await runAtomicTransaction(["debts", "transactions"], transaction => {
+    transaction.objectStore("debts").put(updatedDebt);
+    transaction.objectStore("transactions").add({
+      account: accountForPaymentMethod(paymentMethod),
+      direction: "in",
+      amount: payment,
+      category: "Debt Payment",
+      description: `Debt payment: ${debt.customerName}`,
+      referenceType: "debt_payment",
+      referenceId: debt.id,
+      date: now
+    });
+  });
   return updatedDebt;
 }
 
 // DELETE DEBT RECORD
 async function removeDebt(id) {
+  const debt = (await getDebts()).find(item => Number(item.id) === Number(id));
+  if (!debt) throw new Error("Ba a samu rikodin bashin ba.");
+  if (Number(debt.paidAmount || 0) > 0) {
+    throw new Error("Ba za a iya goge bashi da aka fara biya ba; domin kare tarihin kuɗin da aka karɓa.");
+  }
   return deleteRecord("debts", Number(id));
 }
 
@@ -194,7 +203,8 @@ if (debtPaymentForm) {
     try {
       await recordDebtPayment(
         document.getElementById("debtSelect").value,
-        document.getElementById("debtPaymentAmount").value
+        document.getElementById("debtPaymentAmount").value,
+        document.getElementById("debtPaymentMethod").value
       );
 
       this.reset();
@@ -204,6 +214,7 @@ if (debtPaymentForm) {
         await updateDashboard();
       }
 
+      if (typeof refreshCashManagement === "function") await refreshCashManagement();
       alert("Debt payment recorded successfully!");
     } catch (error) {
       alert("Error: " + error.message);

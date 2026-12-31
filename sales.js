@@ -1,55 +1,103 @@
-
-async function recordSale(productId, quantityMudu, saleAmount) {
+async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "Cash", customerName = "", customerPhone = "") {
   const products = await getProducts();
-  const product = products.find(
-    item => Number(item.id) === Number(productId)
-  );
+  const product = products.find(item => Number(item.id) === Number(productId));
+  if (!product) throw new Error("Ba a samu wannan kaya ba.");
 
-  if (!product) {
-    throw new Error("Ba a samu wannan kaya ba.");
-  }
-
+  const unit = product.unit || "Bag";
+  const isBag = unit === "Bag";
   const muduPerBag = Number(product.muduPerBag) || 21;
-  const quantity = Number(quantityMudu);
+  const quantity = Number(quantitySold);
   const amount = Number(saleAmount);
+  const currentStock = isBag
+    ? Number(product.stockInMudu ?? Number(product.quantity || 0) * muduPerBag)
+    : Number(product.quantity || 0);
 
-  const currentStock = Number(
-    product.stockInMudu ?? product.quantity * muduPerBag
-  );
-
-  if (quantity <= 0 || amount <= 0) {
+  if (!Number.isFinite(quantity) || !Number.isFinite(amount) || quantity <= 0 || amount <= 0) {
     throw new Error("Shigar da adadi da kuɗi masu inganci.");
   }
-
-  if (quantity > currentStock) {
-    throw new Error("Stock bai isa ba.");
+  if (quantity > currentStock) throw new Error("Stock bai isa ba.");
+  if (!["Cash", "Transfer", "POS", "Credit"].includes(paymentMethod)) {
+    throw new Error("Zaɓi hanyar biyan kuɗi da ta dace.");
+  }
+  if (paymentMethod === "Credit" && !String(customerName || "").trim()) {
+    throw new Error("Shigar da sunan kwastoman da aka ba bashi.");
   }
 
-  const costPerMudu = Number(product.costPrice) / muduPerBag;
-  const totalCost = costPerMudu * quantity;
+  const totalCost = isBag
+    ? (Number(product.costPrice) / muduPerBag) * quantity
+    : Number(product.costPrice) * quantity;
   const profit = amount - totalCost;
   const remainingStock = currentStock - quantity;
+  const updatedProduct = isBag
+    ? { ...product, quantity: remainingStock / muduPerBag, stockInMudu: remainingStock }
+    : { ...product, quantity: remainingStock };
 
-  await saveRecord("products", {
-    ...product,
-    quantity: remainingStock / muduPerBag,
-    stockInMudu: remainingStock
-  });
-
-  await saveRecord("sales", {
+  const now = new Date().toISOString();
+  const saleRecord = {
     productId: product.id,
     productName: product.name,
-    quantityMudu: quantity,
+    quantity,
+    unit: isBag ? "Mudu" : unit,
+    quantityMudu: isBag ? quantity : null,
     saleAmount: amount,
     costAmount: totalCost,
-    profit: profit,
-    date: new Date().toISOString()
-  });
-
-  return {
-    remainingStock,
-    profit
+    profit,
+    paymentMethod,
+    customerName: paymentMethod === "Credit" ? String(customerName).trim() : "",
+    customerPhone: paymentMethod === "Credit" ? String(customerPhone || "").trim() : "",
+    debtId: null,
+    date: now
   };
+
+  const result = { remainingStock, profit, paymentMethod, debtId: null, unit: isBag ? "Mudu" : unit };
+  await runAtomicTransaction(
+    paymentMethod === "Credit"
+      ? ["products", "sales", "debts"]
+      : ["products", "sales", "transactions"],
+    transaction => {
+      transaction.objectStore("products").put(updatedProduct);
+      const saveSale = () => {
+        const saleRequest = transaction.objectStore("sales").add(saleRecord);
+        saleRequest.onsuccess = () => {
+          if (paymentMethod === "Credit") result.debtId = saleRecord.debtId;
+          else {
+            transaction.objectStore("transactions").add({
+              account: accountForPaymentMethod(paymentMethod),
+              direction: "in",
+              amount,
+              category: "Sale",
+              description: `Sale: ${product.name}`,
+              referenceType: "sale",
+              referenceId: saleRequest.result,
+              date: now
+            });
+          }
+        };
+      };
+
+      if (paymentMethod === "Credit") {
+        const debtRequest = transaction.objectStore("debts").add({
+          customerName: String(customerName).trim(),
+          phone: String(customerPhone || "").trim(),
+          originalAmount: amount,
+          paidAmount: 0,
+          balance: amount,
+          status: "Unpaid",
+          date: now,
+          updatedAt: now
+        });
+        debtRequest.onsuccess = () => {
+          saleRecord.debtId = debtRequest.result;
+          result.debtId = debtRequest.result;
+          saveSale();
+        };
+      } else {
+        saveSale();
+      }
+    }
+  );
+
+  return result;
 }
 
 async function getSales() {
@@ -59,63 +107,84 @@ async function getSales() {
 async function displaySalesProducts() {
   const products = await getProducts();
   const select = document.getElementById("saleProduct");
-
+  if (!select) return;
+  window.__majahzProductsForSale = products;
   select.innerHTML = '<option value="">Choose product</option>';
-
-  products.forEach((product) => {
+  products.forEach(product => {
     const option = document.createElement("option");
     option.value = product.id;
-    option.textContent = `${product.name} (${product.stockInMudu ?? product.quantity * (product.muduPerBag || 21)} Mudu)`;
+    const isBag = (product.unit || "Bag") === "Bag";
+    const stock = isBag ? (product.stockInMudu ?? product.quantity * (product.muduPerBag || 21)) : product.quantity;
+    option.textContent = `${product.name} (${stock} ${isBag ? "Mudu" : product.unit})`;
     select.appendChild(option);
   });
+  updateSaleQuantityLabel();
 }
 
 async function displaySalesHistory() {
   const sales = await getSales();
   const list = document.getElementById("salesList");
-
+  if (!list) return;
   list.innerHTML = "";
-
-  if (sales.length === 0) {
+  if (!sales.length) {
     list.textContent = "No sales recorded yet.";
     return;
   }
-
-  sales.slice().reverse().forEach((sale) => {
+  sales.slice().reverse().forEach(sale => {
     const item = document.createElement("p");
-    item.textContent =
-      `${sale.productName} | ${sale.quantityMudu} Mudu | ` +
-      `₦${sale.saleAmount} | Profit: ₦${sale.profit.toFixed(2)}`;
+    const method = sale.paymentMethod || "Legacy / Not specified";
+    const customer = sale.customerName ? ` | Customer: ${sale.customerName}` : "";
+    const quantity = sale.quantity ?? sale.quantityMudu ?? 0;
+    const unit = sale.unit || "Mudu";
+    item.textContent = `${sale.productName} | ${quantity} ${unit} | ₦${Number(sale.saleAmount || 0).toLocaleString("en-NG")} | ${method}${customer} | Profit: ₦${Number(sale.profit || 0).toLocaleString("en-NG")}`;
     list.appendChild(item);
   });
 }
 
 document.getElementById("salesForm").addEventListener("submit", async function(event) {
   event.preventDefault();
-
   try {
+    const amountForMessage = Number(document.getElementById("saleAmount").value);
     const result = await recordSale(
       document.getElementById("saleProduct").value,
       document.getElementById("saleQuantityMudu").value,
-      document.getElementById("saleAmount").value
+      document.getElementById("saleAmount").value,
+      document.getElementById("salePaymentMethod").value,
+      document.getElementById("saleCustomerName").value,
+      document.getElementById("saleCustomerPhone").value
     );
-
     this.reset();
-
-   await displaySalesProducts();
-await displaySalesHistory();
-await displayProducts();
-
-if (typeof updateDashboard === "function") {
-  await updateDashboard();
-}
-    alert(
-      `Sale recorded successfully!\nRemaining stock: ${result.remainingStock} Mudu\nProfit: ₦${result.profit.toFixed(2)}`
-    );
+    toggleCreditSaleFields();
+    await displaySalesProducts();
+    await displaySalesHistory();
+    await displayProducts();
+    if (typeof updateDashboard === "function") await updateDashboard();
+    if (typeof refreshCashManagement === "function") await refreshCashManagement();
+    alert(result.paymentMethod === "Credit"
+      ? `An yi rajistar ciniki a matsayin bashi. An ƙara ₦${amountForMessage.toLocaleString("en-NG")} cikin bashin kwastoma.`
+      : `An yi rajistar ciniki. Ragowar stock: ${result.remainingStock} ${result.unit}. Riba: ₦${result.profit.toLocaleString("en-NG", {minimumFractionDigits:2})}`);
   } catch (error) {
     alert("Error: " + error.message);
   }
 });
 
+function updateSaleQuantityLabel() {
+  const productId = document.getElementById("saleProduct")?.value;
+  const label = document.getElementById("saleQuantityLabel");
+  if (!label) return;
+  const product = window.__majahzProductsForSale?.find(item => Number(item.id) === Number(productId));
+  label.textContent = product ? `Quantity (${product.unit === "Bag" ? "Mudu" : product.unit || "Mudu"})` : "Quantity";
+}
+
+function toggleCreditSaleFields() {
+  const isCredit = document.getElementById("salePaymentMethod")?.value === "Credit";
+  const fields = document.getElementById("creditSaleFields");
+  const name = document.getElementById("saleCustomerName");
+  if (fields) fields.style.display = isCredit ? "block" : "none";
+  if (name) name.required = isCredit;
+}
+document.getElementById("salePaymentMethod")?.addEventListener("change", toggleCreditSaleFields);
+document.getElementById("saleProduct")?.addEventListener("change", updateSaleQuantityLabel);
+toggleCreditSaleFields();
 displaySalesProducts();
 displaySalesHistory();

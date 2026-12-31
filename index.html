@@ -118,7 +118,7 @@
     <div class="cards">
 
       <div class="card">
-        <p>Total Money</p>
+        <p>Total Cash & Digital</p>
         <h3 id="totalMoney">₦0.00</h3>
       </div>
 
@@ -148,6 +148,12 @@
         <h3 id="totalOutstanding">₦0.00</h3>
       </div>
 
+    </div>
+
+    <div class="cards" style="margin-top:12px">
+      <div class="card"><p>Cash Balance</p><h3 id="cashBalance">₦0.00</h3></div>
+      <div class="card"><p>Bank / Transfer</p><h3 id="bankBalance">₦0.00</h3></div>
+      <div class="card"><p>POS / Digital</p><h3 id="digitalBalance">₦0.00</h3></div>
     </div>
 
     <!-- PRODUCTS AND STOCK -->
@@ -213,13 +219,26 @@
           <option value="">Choose product</option>
         </select>
 
-        <label>Quantity (Mudu)</label>
+        <label id="saleQuantityLabel">Quantity</label>
         <input type="number" id="saleQuantityMudu"
           min="1" required>
 
         <label>Total Sale Amount (₦)</label>
-        <input type="number" id="saleAmount"
-          min="1" required>
+        <input type="number" id="saleAmount" min="1" step="0.01" required>
+
+        <label>Payment Method</label>
+        <select id="salePaymentMethod" required>
+          <option value="Cash">Cash</option>
+          <option value="Transfer">Bank Transfer</option>
+          <option value="POS">POS</option>
+          <option value="Credit">Credit / Bashi</option>
+        </select>
+        <div id="creditSaleFields" style="display:none">
+          <label>Customer Name</label>
+          <input id="saleCustomerName" type="text" placeholder="Customer name">
+          <label>Customer Phone</label>
+          <input id="saleCustomerPhone" type="tel" placeholder="Phone number">
+        </div>
 
         <button type="submit">Record Sale</button>
 
@@ -241,13 +260,19 @@
           <option value="">Choose product</option>
         </select>
 
-        <label>Quantity Purchased (Bags)</label>
+        <label id="purchaseQuantityLabel">Quantity Purchased</label>
         <input type="number" id="purchaseQuantity"
           min="0.01" step="any" required>
 
         <label>Total Purchase Cost (₦)</label>
-        <input type="number" id="purchaseCost"
-          min="1" required>
+        <input type="number" id="purchaseCost" min="1" step="0.01" required>
+
+        <label>Paid From</label>
+        <select id="purchasePaymentMethod" required>
+          <option value="Cash">Cash</option>
+          <option value="Transfer">Bank Transfer</option>
+          <option value="POS">POS / Digital</option>
+        </select>
 
         <button type="submit">Record Purchase</button>
 
@@ -280,8 +305,14 @@
           placeholder="Enter expense description">
 
         <label>Amount (₦)</label>
-        <input type="number" id="expenseAmount"
-          min="1" required>
+        <input type="number" id="expenseAmount" min="1" step="0.01" required>
+
+        <label>Paid From</label>
+        <select id="expensePaymentMethod" required>
+          <option value="Cash">Cash</option>
+          <option value="Transfer">Bank Transfer</option>
+          <option value="POS">POS / Digital</option>
+        </select>
 
         <button type="submit">Save Expense</button>
 
@@ -328,8 +359,14 @@
         </select>
 
         <label>Amount Paid (₦)</label>
-        <input type="number" id="debtPaymentAmount"
-          min="1" step="0.01" required>
+        <input type="number" id="debtPaymentAmount" min="1" step="0.01" required>
+
+        <label>Received Into</label>
+        <select id="debtPaymentMethod" required>
+          <option value="Cash">Cash</option>
+          <option value="Transfer">Bank Transfer</option>
+          <option value="POS">POS / Digital</option>
+        </select>
 
         <button type="submit">Record Payment</button>
 
@@ -340,6 +377,57 @@
       <h4>Customer Debt Records</h4>
       <div id="debtList"></div>
 
+    </div>
+
+    <!-- DATA BACKUP & RESTORE -->
+    <div class="section">
+      <h3>Data Backup & Restore</h3>
+      <p>Sauke cikakken backup na products, sales, purchases, expenses, debts da cash ledger. Ajiye fayil ɗin a wuri mai aminci.</p>
+      <button type="button" id="exportBackupButton">Download Full Data Backup</button>
+      <hr>
+      <label for="importBackupFile">Restore from Backup File (JSON)</label>
+      <input type="file" id="importBackupFile" accept=".json,application/json">
+      <small>Restore zai maye gurbin duk bayanan app na yanzu. Ka fara sauke backup kafin restore.</small>
+    </div>
+
+    <!-- CASH AND DIGITAL MANAGEMENT -->
+    <div class="section">
+      <h3>Cash & Digital Management</h3>
+      <p>Shigar ko gyara opening balance na kowane asusu. Cash an fara cika shi da ₦1,250,000; za ka iya canza adadin kafin ka adana.</p>
+      <form id="openingBalanceForm">
+        <label>Account</label>
+        <select id="openingBalanceAccount" required>
+          <option value="Cash">Cash</option>
+          <option value="Bank">Bank / Transfer</option>
+          <option value="Digital">POS / Digital</option>
+        </select>
+        <label>Current Opening Balance (₦)</label>
+        <input id="openingBalanceAmount" type="number" min="0.01" step="0.01" value="1250000" required>
+        <button type="submit">Save / Update Opening Balance</button>
+      </form>
+      <hr>
+      <h4>Balance Adjustment</h4>
+      <form id="cashAdjustmentForm">
+        <label>Account</label>
+        <select id="adjustmentAccount">
+          <option value="Cash">Cash</option>
+          <option value="Bank">Bank / Transfer</option>
+          <option value="Digital">POS / Digital</option>
+        </select>
+        <label>Adjustment Type</label>
+        <select id="adjustmentDirection">
+          <option value="in">Add money</option>
+          <option value="out">Remove money</option>
+        </select>
+        <label>Amount (₦)</label>
+        <input id="adjustmentAmount" type="number" min="0.01" step="0.01" required>
+        <label>Reason</label>
+        <input id="adjustmentNote" type="text" required placeholder="Explain the adjustment">
+        <button type="submit">Save Adjustment</button>
+      </form>
+      <hr>
+      <h4>Recent Account Transactions</h4>
+      <div id="cashLedgerList"></div>
     </div>
 
   </main>
@@ -353,6 +441,8 @@
   <script src="./expenses.js"></script>
   <script src="./debts.js"></script>
   <script src="./dashboard.js"></script>
+  <script src="./cashbook.js"></script>
+  <script src="./backup.js"></script>
 
   <script>
     if ("serviceWorker" in navigator) {
