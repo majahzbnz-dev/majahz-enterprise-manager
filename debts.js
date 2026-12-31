@@ -111,7 +111,7 @@ async function displayDebts() {
 
     const details = document.createElement("p");
     details.textContent =
-      `Phone: ${debt.phone || "Not provided"} | ` +
+      `Date: ${new Date(debt.date || debt.updatedAt || Date.now()).toLocaleString("en-NG")} | Phone: ${debt.phone || "Not provided"} | ` +
       `Debt: ₦${Number(debt.originalAmount || 0).toLocaleString()} | ` +
       `Paid: ₦${Number(debt.paidAmount || 0).toLocaleString()} | ` +
       `Balance: ₦${Number(debt.balance ?? debt.originalAmount ?? 0).toLocaleString()} | ` +
