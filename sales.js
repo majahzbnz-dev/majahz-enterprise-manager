@@ -96,6 +96,7 @@ async function displaySalesHistory() {
 document.getElementById("salesForm").addEventListener("submit", async function(event) {
   event.preventDefault();
   try {
+    const amountForMessage = Number(document.getElementById("saleAmount").value);
     const result = await recordSale(
       document.getElementById("saleProduct").value,
       document.getElementById("saleQuantityMudu").value,
@@ -112,7 +113,7 @@ document.getElementById("salesForm").addEventListener("submit", async function(e
     if (typeof updateDashboard === "function") await updateDashboard();
     if (typeof refreshCashManagement === "function") await refreshCashManagement();
     alert(result.paymentMethod === "Credit"
-      ? `An yi rajistar ciniki a matsayin bashi. An ƙara ₦${Number(document.getElementById("saleAmount").value || 0).toLocaleString("en-NG")} cikin bashin kwastoma.`
+      ? `An yi rajistar ciniki a matsayin bashi. An ƙara ₦${amountForMessage.toLocaleString("en-NG")} cikin bashin kwastoma.`
       : `An yi rajistar ciniki. Ragowar stock: ${result.remainingStock} Mudu. Riba: ₦${result.profit.toLocaleString("en-NG", {minimumFractionDigits:2})}`);
   } catch (error) {
     alert("Error: " + error.message);
