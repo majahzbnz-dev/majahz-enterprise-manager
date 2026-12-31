@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "majahz-enterprise-v10";
+const CACHE_NAME = "majahz-enterprise-v11";
 
 const FILES_TO_CACHE = [
  "./",
