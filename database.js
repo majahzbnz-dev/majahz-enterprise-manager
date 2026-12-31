@@ -133,3 +133,51 @@ async function deleteRecord(storeName, id) {
     };
   });
 }
+
+
+// Export and restore the complete local business database without changing its schema.
+async function createDatabaseBackup() {
+  const data = {};
+  for (const storeName of STORES) {
+    data[storeName] = await getAllRecords(storeName);
+  }
+  return {
+    format: "MAJAHZ_ENTERPRISE_BACKUP",
+    databaseName: DB_NAME,
+    databaseVersion: DB_VERSION,
+    exportedAt: new Date().toISOString(),
+    stores: data
+  };
+}
+
+async function restoreDatabaseBackup(backup) {
+  if (!backup || backup.format !== "MAJAHZ_ENTERPRISE_BACKUP" ||
+      backup.databaseName !== DB_NAME || backup.databaseVersion !== DB_VERSION ||
+      !backup.stores || typeof backup.stores !== "object") {
+    throw new Error("Wannan ba ingantaccen backup na MAJAHZ ENTERPRISE MANAGER ba ne.");
+  }
+
+  for (const storeName of STORES) {
+    const records = backup.stores[storeName];
+    if (!Array.isArray(records)) {
+      throw new Error("Backup bai ƙunshi ingantaccen bayanin " + storeName + " ba.");
+    }
+    const ids = new Set();
+    for (const record of records) {
+      if (!record || !Number.isInteger(Number(record.id)) || Number(record.id) <= 0 ||
+          ids.has(Number(record.id))) {
+        throw new Error("An samu rikodin da ba shi da ingantaccen ID a " + storeName + ".");
+      }
+      ids.add(Number(record.id));
+    }
+  }
+
+  return runAtomicTransaction(STORES, transaction => {
+    for (const storeName of STORES) {
+      const store = transaction.objectStore(storeName);
+      store.clear();
+      backup.stores[storeName].forEach(record => store.put(record));
+    }
+    return true;
+  });
+}
