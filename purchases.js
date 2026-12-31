@@ -19,16 +19,31 @@ async function recordPurchase(productId, quantity, totalCost, paymentMethod = "C
   const stockInMudu = product.unit === "Bag"
     ? Number(product.stockInMudu ?? oldQuantity * muduPerBag) + qty * muduPerBag
     : product.stockInMudu;
+  const now = new Date().toISOString();
 
-  await saveRecord("products", { ...product, quantity: newQuantity, costPrice: averageCost, stockInMudu });
-  const purchaseId = await saveRecord("purchases", {
+  const purchaseRecord = {
     productId: product.id, productName: product.name, quantity: qty,
-    unit: product.unit, totalCost: cost, paymentMethod, date: new Date().toISOString()
+    unit: product.unit, totalCost: cost, paymentMethod, date: now
+  };
+
+  await runAtomicTransaction(["products", "purchases", "transactions"], transaction => {
+    transaction.objectStore("products").put({
+      ...product, quantity: newQuantity, costPrice: averageCost, stockInMudu
+    });
+    const purchaseRequest = transaction.objectStore("purchases").add(purchaseRecord);
+    purchaseRequest.onsuccess = () => {
+      transaction.objectStore("transactions").add({
+        account: accountForPaymentMethod(paymentMethod),
+        direction: "out",
+        amount: cost,
+        category: "Purchase",
+        description: `Purchase: ${product.name}`,
+        referenceType: "purchase",
+        referenceId: purchaseRequest.result,
+        date: now
+      });
+    };
   });
-  await addAccountTransaction(
-    accountForPaymentMethod(paymentMethod), "out", cost,
-    "Purchase", `Purchase: ${product.name}`, "purchase", purchaseId
-  );
   return { newQuantity, averageCost };
 }
 
