@@ -27,9 +27,10 @@ async function updateDashboard() {
         sum + (Number(expense.amount) || 0), 0
     );
 
-    const totalProducts = products.length;
+    const activeProducts = products.filter(product => !product.archived);
+    const totalProducts = activeProducts.length;
 
-    const totalStock = products.reduce((sum, product) => {
+    const totalStock = activeProducts.reduce((sum, product) => {
       if ((product.unit || "Bag") !== "Bag") return sum;
       return sum + Number(
         product.stockInMudu ??
