@@ -55,7 +55,7 @@ async function displayProducts() {
         : { label: "IN STOCK", color: "#067647", background: "#ecfdf3", border: "#abefc6" };
 
     const item = document.createElement("div");
-    item.style.cssText = "padding:14px;margin:10px 0;border:1px solid " + status.border + ";border-left:6px solid " + status.color + ";border-radius:12px;background:" + status.background + ";";
+    item.className = "product-stock-card";\n    item.style.cssText = "padding:14px;margin:10px 0;border:1px solid " + status.border + ";border-left:6px solid " + status.color + ";border-radius:12px;background:" + status.background + ";box-shadow:0 2px 8px #0000000c;";
     const heading = document.createElement("div");
     heading.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
     const name = document.createElement("strong");
