@@ -17,6 +17,7 @@ async function addProduct(product) {
     stockInMudu: unit === "Bag" ? quantity * muduPerBag : null,
     costPrice: Number(product.costPrice) || 0,
     sellingPrice: Number(product.sellingPrice) || 0,
+    lowStockThreshold: Math.max(0, Number(product.lowStockThreshold ?? 5)),
     createdAt: new Date().toISOString()
   };
 
@@ -34,37 +35,44 @@ async function removeProduct(id) {
 async function displayProducts() {
   const products = await getProducts();
   const list = document.getElementById("productList");
-
   list.innerHTML = "";
-
-  if (products.length === 0) {
+  if (!products.length) {
     list.textContent = "No products added yet.";
     return;
   }
 
-  products.forEach((product) => {
-    const item = document.createElement("div");
-    item.style.padding = "10px";
-    item.style.borderBottom = "1px solid #ddd";
+  products.forEach(product => {
+    const isBag = (product.unit || "Bag") === "Bag";
+    const unit = isBag ? "Mudu" : (product.unit || "Piece");
+    const stock = isBag
+      ? Number(product.stockInMudu ?? Number(product.quantity || 0) * (Number(product.muduPerBag) || 21))
+      : Number(product.quantity || 0);
+    const threshold = Math.max(0, Number(product.lowStockThreshold ?? 5));
+    const status = stock <= 0
+      ? { label: "OUT OF STOCK", color: "#b42318", background: "#fee4e2", border: "#fda29b" }
+      : stock <= threshold
+        ? { label: "LOW STOCK", color: "#854d0e", background: "#fef0c7", border: "#facc15" }
+        : { label: "IN STOCK", color: "#067647", background: "#ecfdf3", border: "#abefc6" };
 
+    const item = document.createElement("div");
+    item.style.cssText = "padding:14px;margin:10px 0;border:1px solid " + status.border + ";border-left:6px solid " + status.color + ";border-radius:12px;background:" + status.background + ";";
+    const heading = document.createElement("div");
+    heading.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;";
     const name = document.createElement("strong");
     name.textContent = product.name;
-
-    const mudu = product.muduPerBag || 21;
-    const totalMudu = product.stockInMudu ??
-      (product.unit === "Bag" ? product.quantity * mudu : 0);
+    name.style.color = "#18352a";
+    const badge = document.createElement("span");
+    badge.textContent = status.label;
+    badge.style.cssText = "font-size:11px;font-weight:700;letter-spacing:.4px;color:" + status.color + ";";
+    heading.append(name, badge);
 
     const details = document.createElement("p");
-    const stockText = product.unit === "Bag"
-      ? `Stock: ${totalMudu} Mudu`
-      : `Stock: ${product.quantity} ${product.unit}`;
-    details.textContent =
-      `${product.quantity} ${product.unit} | ` +
-      stockText + " | " +
-      `Cost: ₦${product.costPrice} | ` +
-      `Selling: ₦${product.sellingPrice}`;
-
-    item.append(name, details);
+    details.style.cssText = "margin:10px 0 0;line-height:1.7;color:#344b40;";
+    details.textContent = "Stock: " + stock.toLocaleString("en-NG") + " " + unit +
+      " | Low-stock alert: " + threshold.toLocaleString("en-NG") + " " + unit +
+      " | Cost: ₦" + Number(product.costPrice || 0).toLocaleString("en-NG") +
+      " | Selling: ₦" + Number(product.sellingPrice || 0).toLocaleString("en-NG");
+    item.append(heading, details);
     list.appendChild(item);
   });
 }
@@ -80,11 +88,13 @@ document.getElementById("productForm").addEventListener("submit", async function
       unit: document.getElementById("productUnit").value,
       muduPerBag: document.getElementById("muduPerBag").value,
       costPrice: document.getElementById("productCost").value,
-      sellingPrice: document.getElementById("productSelling").value
+      sellingPrice: document.getElementById("productSelling").value,
+      lowStockThreshold: document.getElementById("productLowStockThreshold").value
     });
 
     this.reset();
     document.getElementById("muduPerBag").value = 21;
+    document.getElementById("productLowStockThreshold").value = 5;
 
     await displayProducts();
     alert("Product saved successfully!");
