@@ -12,12 +12,13 @@ async function updateDashboard() {
     const expenses = await getAllRecords("expenses");
     const debts = await getAllRecords("debts");
 
-    const totalSales = sales.reduce(
+    const regularSales = sales.filter(sale => !sale.isChickSale);
+    const totalSales = regularSales.reduce(
       (sum, sale) =>
         sum + (Number(sale.saleAmount) || 0), 0
     );
 
-    const totalProfit = sales.reduce(
+    const totalProfit = regularSales.reduce(
       (sum, sale) =>
         sum + (Number(sale.profit) || 0), 0
     );
