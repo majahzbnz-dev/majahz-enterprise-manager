@@ -1,5 +1,5 @@
 const DB_NAME = "MAJAHZ_ENTERPRISE_DB";
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 const STORES = [
   "products",
@@ -13,7 +13,8 @@ const STORES = [
   "dailySummaries",
   "chickStock",
   "chickSales",
-  "chickPayments"
+  "chickPayments",
+  "layawayPlans"
 ];
 
 function openDatabase() {
@@ -181,13 +182,13 @@ async function createDatabaseBackup() {
 
 async function restoreDatabaseBackup(backup) {
   if (!backup || backup.format !== "MAJAHZ_ENTERPRISE_BACKUP" ||
-      backup.databaseName !== DB_NAME || ![3, 4, DB_VERSION].includes(backup.databaseVersion) ||
+      backup.databaseName !== DB_NAME || ![3, 4, 5, DB_VERSION].includes(backup.databaseVersion) ||
       !backup.stores || typeof backup.stores !== "object") {
     throw new Error("Wannan ba ingantaccen backup na MAJAHZ ENTERPRISE MANAGER ba ne.");
   }
 
   if (!Array.isArray(backup.stores.dailySummaries)) backup.stores.dailySummaries = [];
-  for (const storeName of ["chickStock","chickSales","chickPayments"]) if (!Array.isArray(backup.stores[storeName])) backup.stores[storeName] = [];
+  for (const storeName of ["chickStock","chickSales","chickPayments","layawayPlans"]) if (!Array.isArray(backup.stores[storeName])) backup.stores[storeName] = [];
   for (const storeName of STORES) {
     const records = backup.stores[storeName];
     if (!Array.isArray(records)) {

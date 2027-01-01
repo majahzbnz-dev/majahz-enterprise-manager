@@ -1,4 +1,4 @@
-const CACHE_NAME = "majahz-enterprise-v31";
+const CACHE_NAME = "majahz-enterprise-v32";
 
 const FILES_TO_CACHE = [
   "./",
@@ -16,6 +16,7 @@ const FILES_TO_CACHE = [
   "./debts.js",
   "./dashboard.js",
   "./cashbook.js",
+  "./layaway.js",
   "./backup.js",
   "./history.js",
   "./daily-reports.js",

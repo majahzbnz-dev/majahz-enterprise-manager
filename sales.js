@@ -18,6 +18,13 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
     throw new Error("Shigar da adadi da kuɗi masu inganci.");
   }
   if (quantity > currentStock) throw new Error("Stock bai isa ba.");
+  // Layaway quantities are reserved until collection/cancellation; ordinary sales cannot consume reserved stock.
+  if (typeof getAllRecords === "function") {
+    const plans = await getAllRecords("layawayPlans");
+    const reserved = plans.filter(plan => Number(plan.productId) === Number(product.id) && !["Collected","Cancelled"].includes(plan.status))
+      .reduce((sum, plan) => sum + Number(plan.stockQuantity || 0), 0);
+    if (quantity + reserved > currentStock + 1e-9) throw new Error("Wannan stock an tanada wani ɓangare domin customer mai ajiyar kaya. A duba Layaway kafin sayarwa.");
+  }
   if (!["Cash", "Transfer", "POS", "Credit"].includes(paymentMethod)) {
     throw new Error("Zaɓi hanyar biyan kuɗi da ta dace.");
   }
