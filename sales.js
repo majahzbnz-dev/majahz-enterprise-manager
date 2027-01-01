@@ -164,38 +164,77 @@ async function displaySalesHistory() {
   });
 }
 
-document.getElementById("salesForm").addEventListener("submit", async function(event) {
-  event.preventDefault();
-  try {
-    const amountForMessage = Number(document.getElementById("saleAmount").value);
-    const result = await recordSale(
-      document.getElementById("saleProduct").value,
-      document.getElementById("saleQuantityMudu").value,
-      document.getElementById("saleAmount").value,
-      document.getElementById("salePaymentMethod").value,
-      document.getElementById("saleCustomerName").value,
-      document.getElementById("saleCustomerPhone").value,
-      document.getElementById("saleQuantityUnit")?.value || "Mudu",
-      document.getElementById("saleInitialDeposit")?.value || 0,
-      document.getElementById("saleDepositMethod")?.value || "Cash"
-    );
-    const sale = (await getSales()).find(item => Number(item.id) === Number(result.saleId));
-    if (sale && typeof printMajahzReceipt === "function") {
-      await printMajahzReceipt({ type: result.paymentMethod === "Credit" ? "CREDIT SALE" : "SALES RECEIPT", date: sale.date, customerName: sale.customerName || "Walk-in Customer", customerPhone: sale.customerPhone || "", lines: [{ name: sale.productName, quantity: sale.quantity, unit: sale.unit, amount: sale.saleAmount }], total: sale.saleAmount, paid: result.paymentMethod === "Credit" ? Number(sale.initialDeposit || 0) : sale.saleAmount, balance: result.paymentMethod === "Credit" ? Math.max(0, sale.saleAmount - Number(sale.initialDeposit || 0)) : 0, paymentMethod: result.paymentMethod, reference: "SALE-" + sale.id });
-    }
-    this.reset();
-    toggleCreditSaleFields();
-    await displaySalesProducts();
-    await displaySalesHistory();
-    await displayProducts();
-    if (typeof updateDashboard === "function") await updateDashboard();
-    if (typeof refreshCashManagement === "function") await refreshCashManagement();
-    alert(result.paymentMethod === "Credit"
-      ? `An yi rajistar ciniki a matsayin bashi. Deposit: ₦${Number(sale?.initialDeposit||0).toLocaleString("en-NG")}. Ragowar bashi: ₦${Math.max(0,amountForMessage-Number(sale?.initialDeposit||0)).toLocaleString("en-NG")}.`
-      : `An yi rajistar ciniki. Ragowar stock: ${result.remainingStock} ${result.unit}. Riba: ₦${result.profit.toLocaleString("en-NG", {minimumFractionDigits:2})}`);
-  } catch (error) {
-    alert("Error: " + error.message);
+
+const saleCart = [];
+function saleMoney(value){return "₦"+Number(value||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function renderSaleCart(){
+ const box=document.getElementById("saleCartList"), total=document.getElementById("saleCartTotal");
+ if(!box||!total)return;
+ box.innerHTML="";
+ if(!saleCart.length){box.textContent="Babu kaya a cikin wannan sale tukuna.";total.textContent=saleMoney(0);return;}
+ saleCart.forEach((line,index)=>{
+  const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #ddd";
+  const detail=document.createElement("span");detail.textContent=(index+1)+". "+line.name+" — "+line.quantity+" "+line.unit+" — "+saleMoney(line.amount);
+  const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.style.cssText="width:auto;margin:0;background:#8b2525;padding:7px 10px";remove.addEventListener("click",()=>{saleCart.splice(index,1);renderSaleCart();});
+  row.append(detail,remove);box.appendChild(row);
+ });
+ total.textContent=saleMoney(saleCart.reduce((sum,line)=>sum+line.amount,0));
+}
+document.getElementById("addSaleItemButton")?.addEventListener("click",()=>{
+ try{
+  const id=Number(document.getElementById("saleProduct").value);
+  const product=window.__majahzProductsForSale?.find(p=>Number(p.id)===id);
+  const quantity=Number(document.getElementById("saleQuantityMudu").value);
+  const amount=Number(document.getElementById("saleAmount").value);
+  const unit=product?.unit==="Bag"?(document.getElementById("saleQuantityUnit").value):(product?.unit||"Mudu");
+  if(!product||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(amount)||amount<=0)throw new Error("Zaɓi product, quantity da amount masu inganci.");
+  const isBag=(product.unit||"Bag")==="Bag",factor={"Bag":Number(product.muduPerBag)||21,"Half Bag":(Number(product.muduPerBag)||21)/2,"Quarter Bag":(Number(product.muduPerBag)||21)/4,"Mudu":1,"Half Mudu":.5};
+  const needed=isBag?quantity*(factor[unit]||1):quantity;
+  const already=saleCart.filter(x=>x.productId===id).reduce((a,x)=>a+x.stockQuantity,0);
+  const available=isBag?Number(product.stockInMudu??Number(product.quantity||0)*(Number(product.muduPerBag)||21)):Number(product.quantity||0);
+  if(needed+already>available)throw new Error("Stock bai isa ba ga wannan adadin ba.");
+  saleCart.push({productId:id,name:product.name,quantity,unit,amount,stockQuantity:needed});
+  renderSaleCart();
+  document.getElementById("saleProduct").value="";
+  document.getElementById("saleQuantityMudu").value="";
+  document.getElementById("saleAmount").value="";
+  updateSaleQuantityLabel();
+ }catch(error){alert(error.message);}
+});
+document.getElementById("salesForm").addEventListener("submit",async function(event){
+ event.preventDefault();
+ try{
+  if(!saleCart.length)throw new Error("Da farko ka danna Add Product domin saka kaya a cikin sale.");
+  const method=document.getElementById("salePaymentMethod").value;
+  const customer=document.getElementById("saleCustomerName").value.trim();
+  const phone=document.getElementById("saleCustomerPhone").value.trim();
+  const deposit=method==="Credit"?Number(document.getElementById("saleInitialDeposit").value||0):0;
+  const total=saleCart.reduce((sum,line)=>sum+line.amount,0);
+  if(method==="Credit"&&!customer)throw new Error("Shigar da sunan customer.");
+  if(deposit<0||deposit>total)throw new Error("Deposit bai dace da total ba.");
+  const products=await getProducts();
+  for(const line of saleCart){
+   const p=products.find(x=>Number(x.id)===line.productId);
+   const current=(p?.unit||"Bag")==="Bag"?Number(p.stockInMudu??Number(p.quantity||0)*(Number(p.muduPerBag)||21)):Number(p?.quantity||0);
+   if(!p||line.stockQuantity>current)throw new Error("Stock bai isa ba ga "+line.name+".");
   }
+  const now=new Date().toISOString(),invoiceId="INV-"+Date.now(),receiptLines=[];
+  let totalProfit=0,remaining=deposit;
+  for(let index=0;index<saleCart.length;index++){
+   const line=saleCart[index];
+   const lineDeposit=method==="Credit"?(index===saleCart.length-1?remaining:Math.round(deposit*line.amount/total*100)/100):0;
+   remaining-=lineDeposit;
+   const result=await recordSale(line.productId,line.quantity,line.amount,method,customer,phone,line.unit,lineDeposit,document.getElementById("saleDepositMethod").value);
+   totalProfit+=result.profit;
+   receiptLines.push({name:line.name,quantity:line.quantity,unit:line.unit,amount:line.amount});
+  }
+  if(typeof printMajahzReceipt==="function")await printMajahzReceipt({type:method==="Credit"?"CREDIT SALES INVOICE":"SALES INVOICE",date:now,customerName:customer||"Walk-in Customer",customerPhone:phone,lines:receiptLines,total,paid:method==="Credit"?deposit:total,balance:method==="Credit"?total-deposit:0,paymentMethod:method,reference:invoiceId});
+  saleCart.length=0;this.reset();renderSaleCart();toggleCreditSaleFields();
+  await displaySalesProducts();await displaySalesHistory();await displayProducts();
+  if(typeof updateDashboard==="function")await updateDashboard();
+  if(typeof refreshCashManagement==="function")await refreshCashManagement();
+  alert("An yi rajistar sale mai kaya "+receiptLines.length+". Total: "+saleMoney(total)+". Balance: "+saleMoney(total-deposit)+".");
+ }catch(error){alert("Ba a kammala sale ba: "+error.message);}
 });
 
 function updateSaleQuantityLabel() {
