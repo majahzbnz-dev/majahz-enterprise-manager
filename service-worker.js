@@ -1,4 +1,4 @@
-const CACHE_NAME = "majahz-enterprise-v32";
+const CACHE_NAME = "majahz-enterprise-v33";
 
 const FILES_TO_CACHE = [
   "./",

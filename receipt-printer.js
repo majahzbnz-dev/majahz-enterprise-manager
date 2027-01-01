@@ -51,17 +51,34 @@
     if(line) lines.push(line);
     return lines;
   }
-  let logoPromise = null;
-  function loadReceiptLogo() {
-    if (!logoPromise) {
-      logoPromise = new Promise(resolve => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-        img.src = "./majahz-enterprise-logo.svg";
-      });
-    }
-    return logoPromise;
+  // Tiny single-stroke chicken outline: no filled areas or raster logo.
+  function drawChickenSketch(ctx, centerX, topY) {
+    ctx.save();
+    ctx.strokeStyle="#000";
+    ctx.lineWidth=1.15;
+    ctx.lineCap="round";
+    ctx.lineJoin="round";
+    ctx.beginPath();
+    // body and neck
+    ctx.moveTo(centerX-17,topY+23);
+    ctx.bezierCurveTo(centerX-17,topY+15,centerX-9,topY+11,centerX+1,topY+13);
+    ctx.bezierCurveTo(centerX+9,topY+14,centerX+14,topY+20,centerX+12,topY+26);
+    ctx.bezierCurveTo(centerX+8,topY+31,centerX-8,topY+31,centerX-15,topY+27);
+    ctx.moveTo(centerX+5,topY+14);
+    ctx.bezierCurveTo(centerX+4,topY+8,centerX+6,topY+4,centerX+11,topY+4);
+    // head, beak and comb
+    ctx.arc(centerX+12,topY+7,4,Math.PI*1.5,Math.PI*0.45,false);
+    ctx.moveTo(centerX+15,topY+7);ctx.lineTo(centerX+21,topY+9);ctx.lineTo(centerX+15,topY+11);
+    ctx.moveTo(centerX+9,topY+3);ctx.lineTo(centerX+8,topY);ctx.lineTo(centerX+12,topY+2);ctx.lineTo(centerX+15,topY);
+    // wing, tail and legs
+    ctx.moveTo(centerX-5,topY+18);ctx.quadraticCurveTo(centerX+3,topY+15,centerX+7,topY+23);
+    ctx.moveTo(centerX-16,topY+22);ctx.lineTo(centerX-22,topY+17);ctx.lineTo(centerX-20,topY+25);
+    ctx.moveTo(centerX-4,topY+29);ctx.lineTo(centerX-5,topY+34);ctx.moveTo(centerX-9,topY+34);ctx.lineTo(centerX-1,topY+34);
+    ctx.moveTo(centerX+7,topY+29);ctx.lineTo(centerX+8,topY+34);ctx.moveTo(centerX+4,topY+34);ctx.lineTo(centerX+12,topY+34);
+    ctx.stroke();
+    // eye is a tiny dot, not a filled graphic
+    ctx.beginPath();ctx.arc(centerX+13,topY+6,0.65,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
   }
   async function makeCopyCanvas(data, copyLabel) {
     const rows=[];
@@ -100,19 +117,14 @@
       const wrapped=wrapText(probe,row.text,WIDTH-24);
       height += wrapped.length*(row.size+6)+row.gap;
     }
-    const logo=await loadReceiptLogo();
-    const logoHeight=logo?Math.round(Math.min(320,WIDTH-32)*logo.height/logo.width):0;
-    height += logoHeight + (logo?10:0) + 12;
+    height += 48;
     const canvas=document.createElement("canvas");
     canvas.width=WIDTH; canvas.height=height;
     const ctx=canvas.getContext("2d",{willReadFrequently:true});
     ctx.fillStyle="#fff"; ctx.fillRect(0,0,WIDTH,height);
     let y=8;
-    if(logo) {
-      const w=Math.min(320,WIDTH-32), x=(WIDTH-w)/2;
-      ctx.drawImage(logo,x,y,w,logoHeight);
-      y+=logoHeight+10;
-    }
+    drawChickenSketch(ctx,WIDTH/2,y);
+    y+=44;
     ctx.fillStyle="#000"; ctx.textBaseline="top";
     for(const row of rows) {
       ctx.font=(row.bold?"bold ":"")+row.size+"px Arial, sans-serif";
