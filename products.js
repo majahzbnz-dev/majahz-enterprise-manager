@@ -14,7 +14,7 @@ async function addProduct(product) {
   const record = {
     name: product.name.trim(),
     category: product.category || "Other",
-    quantity,
+    quantity: unit === "Bag" ? stockInMudu / muduPerBag : quantity,
     unit,
     muduPerBag,
     stockInMudu,
