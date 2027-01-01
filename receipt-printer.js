@@ -153,12 +153,15 @@
   }
   async function writeJob(bytes) {
     if(!characteristic) throw new Error("Ba a haɗa printer ba.");
-    // Fun Print-compatible pacing: short BLE writes with a pause between chunks.
-    for(let i=0;i<bytes.length;i+=50) {
+    // Keep conservative BLE packets, but reduce per-packet overhead.
+    // The printer's flow-control notifications still pause/resume transmission
+    // whenever its receive buffer needs time to drain.
+    const chunkSize=80;
+    for(let i=0;i<bytes.length;i+=chunkSize) {
       await waitForFlow();
-      const chunk=bytes.slice(i,i+50);
+      const chunk=bytes.slice(i,i+chunkSize);
       await characteristic.writeValueWithoutResponse(chunk);
-      await delay(30);
+      await delay(15);
     }
   }
   async function connect() {
