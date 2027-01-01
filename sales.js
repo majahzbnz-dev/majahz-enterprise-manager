@@ -1,4 +1,4 @@
-async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "Cash", customerName = "", customerPhone = "", saleUnit = "Mudu") {
+async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "Cash", customerName = "", customerPhone = "", saleUnit = "Mudu", initialDeposit = 0, depositMethod = "Cash") {
   const products = await getProducts();
   const product = products.find(item => Number(item.id) === Number(productId));
   if (!product) throw new Error("Ba a samu wannan kaya ba.");
@@ -21,6 +21,9 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
   if (!["Cash", "Transfer", "POS", "Credit"].includes(paymentMethod)) {
     throw new Error("Zaɓi hanyar biyan kuɗi da ta dace.");
   }
+  const deposit = paymentMethod === "Credit" ? Number(initialDeposit || 0) : 0;
+  if (!Number.isFinite(deposit) || deposit < 0 || deposit > amount) throw new Error("Deposit bai dace ba.");
+  if (paymentMethod === "Credit" && deposit > 0 && !["Cash","Transfer","POS"].includes(depositMethod)) throw new Error("Zaɓi hanyar karɓar deposit.");
   if (paymentMethod === "Credit" && !String(customerName || "").trim()) {
     throw new Error("Shigar da sunan kwastoman da aka ba bashi.");
   }
@@ -47,6 +50,8 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
     paymentMethod,
     customerName: paymentMethod === "Credit" ? String(customerName).trim() : "",
     customerPhone: paymentMethod === "Credit" ? String(customerPhone || "").trim() : "",
+    initialDeposit: deposit,
+    depositMethod: deposit > 0 ? depositMethod : "",
     debtId: null,
     date: now
   };
@@ -54,7 +59,7 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
   const result = { remainingStock, profit, paymentMethod, debtId: null, saleId: null, unit: isBag ? "Mudu" : unit };
   await runAtomicTransaction(
     paymentMethod === "Credit"
-      ? ["products", "sales", "debts"]
+      ? ["products", "sales", "debts", "transactions"]
       : ["products", "sales", "transactions"],
     transaction => {
       transaction.objectStore("products").put(updatedProduct);
@@ -62,8 +67,10 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
         const saleRequest = transaction.objectStore("sales").add(saleRecord);
         saleRequest.onsuccess = () => {
           result.saleId = saleRequest.result;
-          if (paymentMethod === "Credit") result.debtId = saleRecord.debtId;
-          else {
+          if (paymentMethod === "Credit") {
+            result.debtId = saleRecord.debtId;
+            if (deposit > 0) transaction.objectStore("transactions").add({account:accountForPaymentMethod(depositMethod),direction:"in",amount:deposit,category:"Credit Sale Deposit",description:`Deposit: ${product.name} - ${String(customerName).trim()}`,referenceType:"credit_sale_deposit",referenceId:saleRequest.result,date:now});
+          } else {
             transaction.objectStore("transactions").add({
               account: accountForPaymentMethod(paymentMethod),
               direction: "in",
@@ -83,9 +90,9 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
           customerName: String(customerName).trim(),
           phone: String(customerPhone || "").trim(),
           originalAmount: amount,
-          paidAmount: 0,
-          balance: amount,
-          status: "Unpaid",
+          paidAmount: deposit,
+          balance: amount - deposit,
+          status: deposit >= amount ? "Paid" : deposit > 0 ? "Partly Paid" : "Unpaid",
           date: now,
           updatedAt: now
         });
@@ -168,7 +175,9 @@ document.getElementById("salesForm").addEventListener("submit", async function(e
       document.getElementById("salePaymentMethod").value,
       document.getElementById("saleCustomerName").value,
       document.getElementById("saleCustomerPhone").value,
-      document.getElementById("saleQuantityUnit")?.value || "Mudu"
+      document.getElementById("saleQuantityUnit")?.value || "Mudu",
+      document.getElementById("saleInitialDeposit")?.value || 0,
+      document.getElementById("saleDepositMethod")?.value || "Cash"
     );
     const sale = (await getSales()).find(item => Number(item.id) === Number(result.saleId));
     if (sale && typeof printMajahzReceipt === "function") {
@@ -182,7 +191,7 @@ document.getElementById("salesForm").addEventListener("submit", async function(e
     if (typeof updateDashboard === "function") await updateDashboard();
     if (typeof refreshCashManagement === "function") await refreshCashManagement();
     alert(result.paymentMethod === "Credit"
-      ? `An yi rajistar ciniki a matsayin bashi. An ƙara ₦${amountForMessage.toLocaleString("en-NG")} cikin bashin kwastoma.`
+      ? `An yi rajistar ciniki a matsayin bashi. Deposit: ₦${Number(sale?.initialDeposit||0).toLocaleString("en-NG")}. Ragowar bashi: ₦${Math.max(0,amountForMessage-Number(sale?.initialDeposit||0)).toLocaleString("en-NG")}.`
       : `An yi rajistar ciniki. Ragowar stock: ${result.remainingStock} ${result.unit}. Riba: ₦${result.profit.toLocaleString("en-NG", {minimumFractionDigits:2})}`);
   } catch (error) {
     alert("Error: " + error.message);
@@ -204,6 +213,7 @@ function toggleCreditSaleFields() {
   const fields = document.getElementById("creditSaleFields");
   const name = document.getElementById("saleCustomerName");
   if (fields) fields.style.display = isCredit ? "block" : "none";
+  const deposit=document.getElementById("saleInitialDeposit"); if(deposit && !isCredit) deposit.value="0";
   if (name) name.required = isCredit;
 }
 document.getElementById("salePaymentMethod")?.addEventListener("change", toggleCreditSaleFields);
