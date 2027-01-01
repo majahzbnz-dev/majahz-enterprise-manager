@@ -227,6 +227,7 @@
       <button class="menu-tile" type="button" data-open="overviewSection"><strong>📊 Business Overview</strong><span>Money, sales, profit and balances</span></button>
       <button class="menu-tile" type="button" data-open="productsSection"><strong>📦 Products & Stock</strong><span>Products, quantity and alerts</span></button>
       <button class="menu-tile" type="button" data-open="salesSection"><strong>🧾 Sales</strong><span>Record sales and history</span></button>
+      <button class="menu-tile" type="button" data-open="chicksSection" style="background:linear-gradient(145deg,#fffdf5,#f7edcf);border:1px solid #c99a32"><strong>🐥 CHICKS SALES</strong><span>Separate chicks stock, sales & payments</span></button>
       <button class="menu-tile" type="button" data-open="purchasesSection"><strong>🛒 Purchases</strong><span>Restock and purchase records</span></button>
       <button class="menu-tile" type="button" data-open="expensesSection"><strong>💸 Expenses</strong><span>Business spending</span></button>
       <button class="menu-tile" type="button" data-open="debtsSection"><strong>👥 Credit & Debts</strong><span>Customers and repayments</span></button>
@@ -331,6 +332,11 @@
           <input id="saleCustomerName" type="text" placeholder="Customer name">
           <label>Customer Phone</label>
           <input id="saleCustomerPhone" type="tel" placeholder="Phone number">
+          <label>Deposit / Amount Paid Now (₦)</label>
+          <input id="saleInitialDeposit" type="number" min="0" step="0.01" value="0" placeholder="e.g. 10000">
+          <label>Deposit Payment Method</label>
+          <select id="saleDepositMethod"><option value="Cash">Cash</option><option value="Transfer">Bank Transfer</option><option value="POS">POS</option></select>
+          <small>Za a cire deposit daga total, sauran kuɗin ya shiga balance.</small>
         </div>
 
         <button type="submit">Record Sale</button>
@@ -475,6 +481,56 @@
 
     </div>
 
+
+    <!-- SEPARATE CHICKS BUSINESS MODULE -->
+    <div class="section" id="chicksSection">
+      <div style="background:linear-gradient(135deg,#143d2b,#092719);color:#fff;border:2px solid #c99a32;border-radius:16px;padding:16px;margin-bottom:16px;text-align:center">
+        <div style="font-size:48px">🐥</div>
+        <h3 style="color:#f4d477;margin:4px 0">MAJAHZ CHICKS SALES</h3>
+        <p style="color:#f5e7bd;margin:0">Independent Chicks Stock & Sales Management</p>
+      </div>
+      <div class="cards">
+        <div class="card"><p>Chicks Sales</p><h3 id="chicksTotalSales">₦0.00</h3></div>
+        <div class="card"><p>Deposited</p><h3 id="chicksTotalPaid">₦0.00</h3></div>
+        <div class="card"><p>Outstanding</p><h3 id="chicksOutstanding">₦0.00</h3></div>
+        <div class="card"><p>Chicks Available</p><h3 id="chicksAvailable">0</h3></div>
+      </div>
+      <hr>
+      <h4>Register Chicks Stock / Batch</h4>
+      <form id="chickStockForm">
+        <label>Chicks Type</label><select id="chickType"><option>Broiler</option><option>Noiler</option><option>Layers</option></select>
+        <label>Age / Stage</label><select id="chickAge"><option>Day-old</option><option>2 weeks</option><option>3 weeks</option><option>4 weeks</option><option>5 weeks</option><option>6 weeks</option><option>7 weeks</option><option>8 weeks</option><option>9 weeks</option><option>10 weeks</option><option>Other</option></select>
+        <label>Quantity (birds)</label><input id="chickStockQty" type="number" min="1" step="1" required>
+        <label>Buying Cost per Chick (₦)</label><input id="chickCost" type="number" min="0" step="0.01" required>
+        <label>Selling Price per Chick (₦)</label><input id="chickPrice" type="number" min="1" step="0.01" required>
+        <label>Chicks Photo (optional)</label><input id="chickPhoto" type="file" accept="image/*">
+        <button type="submit">Save Chicks Stock</button>
+      </form>
+      <hr>
+      <h4>Record Chicks Sale / Booking</h4>
+      <form id="chickSaleForm">
+        <label>Select Available Chicks</label><select id="chickStockSelect" required><option value="">Choose chicks batch</option></select>
+        <label>Customer Name</label><input id="chickCustomer" required placeholder="Customer name">
+        <label>Phone Number</label><input id="chickPhone" type="tel" placeholder="Phone number">
+        <label>Quantity (birds)</label><input id="chickSaleQty" type="number" min="1" step="1" required>
+        <label>Total Sale Amount (₦)</label><input id="chickSaleTotal" type="number" min="1" step="0.01" required>
+        <label>Deposited / Paid Now (₦)</label><input id="chickDeposit" type="number" min="0" step="0.01" value="0" required>
+        <label>Deposit Method</label><select id="chickDepositMethod"><option value="Cash">Cash</option><option value="Transfer">Bank Transfer</option><option value="POS">POS</option></select>
+        <small id="chickBalancePreview">Balance: ₦0.00</small>
+        <button type="submit">Save Chicks Sale & Print Receipt</button>
+      </form>
+      <hr>
+      <h4>Receive Remaining Balance</h4>
+      <form id="chickPaymentForm">
+        <label>Select Customer Booking</label><select id="chickPaymentSale" required><option value="">Choose unpaid booking</option></select>
+        <label>Amount Received (₦)</label><input id="chickPaymentAmount" type="number" min="0.01" step="0.01" required>
+        <label>Payment Method</label><select id="chickPaymentMethod"><option value="Cash">Cash</option><option value="Transfer">Bank Transfer</option><option value="POS">POS</option></select>
+        <button type="submit">Record Chicks Payment & Print Receipt</button>
+      </form>
+      <hr><h4>Available Chicks Stock</h4><div id="chickStockList"></div>
+      <hr><h4>Chicks Sales & Booking History</h4><div id="chickSalesList"></div>
+    </div>
+
     <div class="section" id="alertsSection">
       <h3>Business Alerts & Reminders</h3>
       <p>Faɗakarwar stock da bashin kwastomomi. Za su sabunta idan ka buɗe app ko ka dawo cikinta.</p>
@@ -545,6 +601,7 @@
   <script src="./products.js"></script>
   <script src="./receipt-printer.js"></script>
   <script src="./sales.js"></script>
+  <script src="./chicks.js"></script>
   <script src="./purchases.js"></script>
   <script src="./expenses.js"></script>
   <script src="./debts.js"></script>
@@ -570,7 +627,7 @@
       const menu = document.getElementById("dashboardMenu");
       const sections = [
         "overviewSection", "productsSection", "salesSection", "purchasesSection",
-        "expensesSection", "debtsSection", "alertsSection", "cashSection", "dailyReportsSection", "backupSection"
+        "expensesSection", "debtsSection", "chicksSection", "alertsSection", "cashSection", "dailyReportsSection", "backupSection"
       ].map(id => document.getElementById(id)).filter(Boolean);
 
       function showDashboard() {
