@@ -51,11 +51,26 @@
     if(line) lines.push(line);
     return lines;
   }
-  function makeCopyCanvas(data, copyLabel) {
+  let logoPromise = null;
+  function loadReceiptLogo() {
+    if (!logoPromise) {
+      logoPromise = new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = "./majahz-enterprise-logo.svg";
+      });
+    }
+    return logoPromise;
+  }
+  async function makeCopyCanvas(data, copyLabel) {
     const rows=[];
     const add=(text, size=17, bold=false, gap=0, align="left")=>rows.push({text:String(text),size,bold,gap,align});
-    add("MAJAHZ AGROVET & POULTRY FEED",20,true,2,"center");
-    add("ENTERPRISE",18,true,8,"center");
+    add("MAJAHZ AGROVET & POULTRY FEED",19,true,2,"center");
+    add("ENTERPRISE",17,true,3,"center");
+    add("SHOP NO. 99 BAKIN KASUWA HUNKUYI",14,true,2,"center");
+    add("Contact: 0703 618 1843 | 0812 597 5905",13,false,2,"center");
+    add("Sales Manager: Hussaini Zubairu Lawal",13,true,5,"center");
     add("--------------------------------",16,false,3);
     add(data.type || "SALES RECEIPT",18,true,2,"center");
     add(copyLabel,17,true,5,"center");
@@ -84,13 +99,20 @@
       const wrapped=wrapText(probe,row.text,WIDTH-24);
       height += wrapped.length*(row.size+6)+row.gap;
     }
-    height+=24;
+    const logo=await loadReceiptLogo();
+    const logoHeight=logo?Math.round(Math.min(320,WIDTH-32)*logo.height/logo.width):0;
+    height += logoHeight + (logo?10:0) + 12;
     const canvas=document.createElement("canvas");
     canvas.width=WIDTH; canvas.height=height;
     const ctx=canvas.getContext("2d",{willReadFrequently:true});
     ctx.fillStyle="#fff"; ctx.fillRect(0,0,WIDTH,height);
+    let y=8;
+    if(logo) {
+      const w=Math.min(320,WIDTH-32), x=(WIDTH-w)/2;
+      ctx.drawImage(logo,x,y,w,logoHeight);
+      y+=logoHeight+10;
+    }
     ctx.fillStyle="#000"; ctx.textBaseline="top";
-    let y=12;
     for(const row of rows) {
       ctx.font=(row.bold?"bold ":"")+row.size+"px Arial, sans-serif";
       const wrapped=wrapText(ctx,row.text,WIDTH-24);
@@ -101,16 +123,6 @@
       }
       y+=row.gap;
     }
-    return canvas;
-  }
-  function makeCombinedCanvas(data) {
-    const first=makeCopyCanvas(data,"CUSTOMER COPY");
-    const second=makeCopyCanvas(data,"DUPLICATE COPY");
-    const canvas=document.createElement("canvas");
-    canvas.width=WIDTH; canvas.height=first.height+second.height+24;
-    const ctx=canvas.getContext("2d",{willReadFrequently:true});
-    ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
-    ctx.drawImage(first,0,0);ctx.drawImage(second,0,first.height+24);
     return canvas;
   }
   function packRow(bits,y) {
@@ -195,11 +207,19 @@
   }
   async function sendReceipt(data) {
     if(!characteristic || !device?.gatt?.connected) throw new Error("Ba a haɗa printer ba.");
-    const canvas=makeCombinedCanvas(data);
-    const bytes=buildJob(canvas);
-    status("Ana buga receipt biyu... don Allah a jira.");
-    await writeJob(bytes);
-    status("An aika Customer Copy da Duplicate Copy zuwa MX06.");
+    const customerCanvas=await makeCopyCanvas(data,"CUSTOMER COPY");
+    status("Ana buga Customer Copy... don Allah a jira.");
+    await writeJob(buildJob(customerCanvas));
+    status("Customer Copy ya gama. Jira zaɓinka na Duplicate.");
+    const duplicate=window.confirm("An gama Customer Copy. Kana son a buga DUPLICATE COPY yanzu?\n\nOK = Print Duplicate\nCancel = Finish");
+    if(duplicate) {
+      const duplicateCanvas=await makeCopyCanvas(data,"DUPLICATE COPY");
+      status("Ana buga Duplicate Copy...");
+      await writeJob(buildJob(duplicateCanvas));
+      status("An gama Customer Copy da Duplicate Copy.");
+    } else {
+      status("An gama printing Customer Copy kawai.");
+    }
     return true;
   }
   window.printMajahzReceipt=async data=>{
