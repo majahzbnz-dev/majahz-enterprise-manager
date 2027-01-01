@@ -228,7 +228,12 @@ document.getElementById("salesForm").addEventListener("submit",async function(ev
    totalProfit+=result.profit;
    receiptLines.push({name:line.name,quantity:line.quantity,unit:line.unit,amount:line.amount});
   }
-  if(typeof printMajahzReceipt==="function")await printMajahzReceipt({type:method==="Credit"?"CREDIT SALES INVOICE":"SALES INVOICE",date:now,customerName:customer||"Walk-in Customer",customerPhone:phone,lines:receiptLines,total,paid:method==="Credit"?deposit:total,balance:method==="Credit"?total-deposit:0,paymentMethod:method,reference:invoiceId});
+  if(typeof printMajahzReceipt==="function") {
+   await printMajahzReceipt({type:method==="Credit"?"CREDIT SALES INVOICE":"SALES INVOICE",date:now,customerName:customer||"Walk-in Customer",customerPhone:phone,lines:receiptLines,total,paid:method==="Credit"?deposit:total,balance:method==="Credit"?total-deposit:0,paymentMethod:method,reference:invoiceId});
+   if(method==="Credit" && deposit>0) {
+    await printMajahzReceipt({type:"DEPOSIT PAYMENT RECEIPT",date:now,customerName:customer,customerPhone:phone,lines:[{name:"Deposit received for "+invoiceId,quantity:1,unit:"Payment",amount:deposit}],total:deposit,paid:deposit,balance:total-deposit,invoiceTotal:total,paymentMethod:document.getElementById("saleDepositMethod").value,reference:invoiceId+"-DEP"});
+   }
+  }
   saleCart.length=0;this.reset();renderSaleCart();toggleCreditSaleFields();
   await displaySalesProducts();await displaySalesHistory();await displayProducts();
   if(typeof updateDashboard==="function")await updateDashboard();

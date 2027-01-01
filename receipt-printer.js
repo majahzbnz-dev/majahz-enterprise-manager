@@ -88,6 +88,7 @@
     add("Total: "+money(data.total),18,true,2);
     add("Paid: "+money(data.paid),17,false,1);
     add("Balance: "+money(data.balance),17,true,2);
+    if(data.invoiceTotal!=null) add("Invoice total: "+money(data.invoiceTotal),16,false,1);
     if(data.originalDebt!=null) add("Original debt: "+money(data.originalDebt),16,false,1);
     add("Payment: "+(data.paymentMethod||"-"),16,false,3);
     add("--------------------------------",16,false,3);
