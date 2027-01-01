@@ -7,6 +7,9 @@ async function addProduct(product) {
   const quantity = Number(product.quantity) || 0;
   const unit = product.unit || "Bag";
   const muduPerBag = Number(product.muduPerBag) || 21;
+  const entryUnit = product.entryUnit || (unit === "Bag" ? "Bag" : unit);
+  const feedFactor = { "Bag": muduPerBag, "Half Bag": muduPerBag / 2, "Quarter Bag": muduPerBag / 4, "Mudu": 1, "Half Mudu": 0.5 };
+  const stockInMudu = unit === "Bag" ? quantity * (feedFactor[entryUnit] || muduPerBag) : null;
 
   const record = {
     name: product.name.trim(),
@@ -14,7 +17,7 @@ async function addProduct(product) {
     quantity,
     unit,
     muduPerBag,
-    stockInMudu: unit === "Bag" ? quantity * muduPerBag : null,
+    stockInMudu,
     costPrice: Number(product.costPrice) || 0,
     sellingPrice: Number(product.sellingPrice) || 0,
     lowStockThreshold: Math.max(0, Number(product.lowStockThreshold ?? 5)),
@@ -103,7 +106,11 @@ async function displayProducts() {
 
     const details = document.createElement("p");
     details.style.cssText = "margin:10px 0 0;line-height:1.7;color:#344b40;";
-    details.textContent = "Added: " + new Date(product.createdAt || Date.now()).toLocaleDateString("en-NG") + " | Stock: " + stock.toLocaleString("en-NG") + " " + unit +
+    const bags = isBag ? Math.floor(stock / (Number(product.muduPerBag) || 21) + 1e-9) : 0;
+    const looseMudu = isBag ? stock - bags * (Number(product.muduPerBag) || 21) : 0;
+    const stockText = isBag ? bags + " Full Bag(s) + " + Number(looseMudu.toFixed(2)).toLocaleString("en-NG") + " Mudu" : stock.toLocaleString("en-NG") + " " + unit;
+    details.textContent = "Added: " + new Date(product.createdAt || Date.now()).toLocaleDateString("en-NG") + " | Stock: " + stockText +
+      " | Total: " + stock.toLocaleString("en-NG") + " " + unit + 
       " | Low-stock alert: " + threshold.toLocaleString("en-NG") + " " + unit +
       " | Cost: ₦" + Number(product.costPrice || 0).toLocaleString("en-NG") +
       " | Selling: ₦" + Number(product.sellingPrice || 0).toLocaleString("en-NG");
@@ -120,16 +127,19 @@ async function displayProducts() {
     addStockButton.textContent = "＋ Add Stock";
     addStockButton.style.cssText = "width:auto;min-width:112px;padding:9px 14px;background:#123c2c;color:#fff;border:0;border-radius:8px;font-weight:700;font-size:13px;";
     addStockButton.addEventListener("click", async () => {
-      const unitName = isBag ? "Mudu" : (product.unit || "Piece");
-      const entered = prompt("Shigar da yawan " + unitName + " da kake son ƙarawa cikin " + product.name + ":");
+      const unitName = isBag ? "Bag / Half Bag / Quarter Bag / Mudu / Half Mudu" : (product.unit || "Piece");
+      const entered = prompt("Shigar da adadin stock da kake son ƙarawa cikin " + product.name + ":");
       if (entered === null) return;
       const amount = Number(entered);
-      if (!Number.isFinite(amount) || amount <= 0) {
+      const selectedUnit = isBag ? (prompt("Zaɓi unit: Bag, Half Bag, Quarter Bag, Mudu ko Half Mudu", "Mudu") || "Mudu") : (product.unit || "Piece");
+      const factors = { "Bag": Number(product.muduPerBag) || 21, "Half Bag": (Number(product.muduPerBag) || 21) / 2, "Quarter Bag": (Number(product.muduPerBag) || 21) / 4, "Mudu": 1, "Half Mudu": 0.5 };
+      const stockAmount = isBag ? amount * (factors[selectedUnit] || 0) : amount;
+      if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(stockAmount) || stockAmount <= 0) {
         alert("Shigar da adadi mai inganci wanda ya fi sifili.");
         return;
       }
       try {
-        const result = await addStockDirectly(product.id, amount);
+        const result = await addStockDirectly(product.id, stockAmount);
         await displayProducts();
         if (typeof displaySalesProducts === "function") await displaySalesProducts();
         if (typeof updateDashboard === "function") await updateDashboard();
@@ -183,6 +193,7 @@ document.getElementById("productForm").addEventListener("submit", async function
       category: document.getElementById("productCategory").value,
       quantity: document.getElementById("productQuantity").value,
       unit: document.getElementById("productUnit").value,
+      entryUnit: document.getElementById("productQuantityUnit")?.value,
       muduPerBag: document.getElementById("muduPerBag").value,
       costPrice: document.getElementById("productCost").value,
       sellingPrice: document.getElementById("productSelling").value,
