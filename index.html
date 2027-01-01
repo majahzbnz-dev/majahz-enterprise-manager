@@ -163,6 +163,15 @@
     .chicks-history-card { padding:11px; margin:9px 0; border:1px solid #e4e8e4; border-radius:10px; background:#fbfcfb; }
     @media (max-width:360px) { .chicks-action-grid { gap:8px; } .chicks-action-box { min-height:94px; padding:11px 9px; } }
 
+    /* Customer layaway cards */
+    .layaway-panel { padding:14px; margin:14px 0; border:1px solid #e5e0d2; border-radius:13px; background:#fff; }
+    .layaway-record { padding:12px; margin:10px 0; border:1px solid #dce5dd; border-left:4px solid #c99a32; border-radius:11px; background:#fbfcfa; overflow-wrap:anywhere; }
+    .layaway-record p { margin:7px 0; font-size:13px; }
+    .layaway-payment { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid #e8ece8; font-size:12px; }
+    .layaway-small-btn { width:auto; margin:0; padding:7px 10px; font-size:12px; }
+    .layaway-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .layaway-actions button { flex:1; min-width:130px; }
+    .layaway-cancel { background:#777; }
   </style>
 </head>
 
@@ -241,6 +250,7 @@
       <button class="menu-tile" type="button" data-open="overviewSection"><strong>📊 Business Overview</strong><span>Money, sales, profit and balances</span></button>
       <button class="menu-tile" type="button" data-open="productsSection"><strong>📦 Products & Stock</strong><span>Products, quantity and alerts</span></button>
       <button class="menu-tile" type="button" data-open="salesSection"><strong>🧾 Sales</strong><span>Record sales and history</span></button>
+      <button class="menu-tile" type="button" data-open="layawaySection" style="background:linear-gradient(145deg,#fffdf5,#f7edcf);border:1px solid #c99a32"><strong>💰 CUSTOMER LAYAWAY</strong><span>Ajiyar kuɗin kaya, installments & receipts</span></button>
       <button class="menu-tile" type="button" data-open="chicksSection" style="background:linear-gradient(145deg,#fffdf5,#f7edcf);border:1px solid #c99a32"><strong>🐥 CHICKS SALES</strong><span>Separate chicks stock, sales & payments</span></button>
       <button class="menu-tile" type="button" data-open="purchasesSection"><strong>🛒 Purchases</strong><span>Restock and purchase records</span></button>
       <button class="menu-tile" type="button" data-open="expensesSection"><strong>💸 Expenses</strong><span>Business spending</span></button>
@@ -563,6 +573,45 @@
       </div>
     </div>
 
+    <div class="section" id="layawaySection">
+      <h3>Customer Layaway / Ajiyar Kuɗin Kaya</h3>
+      <p>Customer zai iya biyan kuɗin kaya a hankali. Za a tanadi stock ɗinsa; ba za a cire kaya daga stock ko miƙa masa ba sai ya gama biya kuma an tabbatar da karɓa.</p>
+      <div class="cards">
+        <div class="card"><p>Active Layaway Plans</p><h3 id="layawayActiveCount">0</h3></div>
+        <div class="card"><p>Outstanding Layaway</p><h3 id="layawayOutstandingTotal">₦0.00</h3></div>
+      </div>
+      <div class="layaway-panel">
+        <h4>1. Open New Layaway Plan</h4>
+        <form id="layawayForm">
+          <label>Customer Name</label><input id="layawayCustomer" required placeholder="Customer name">
+          <label>Phone Number</label><input id="layawayPhone" type="tel" placeholder="Phone number">
+          <label>Select Product</label><select id="layawayProduct" required><option value="">Zaɓi kaya</option></select>
+          <label id="layawayQuantityLabel">Quantity</label><input id="layawayQuantity" type="number" min="0.01" step="any" required>
+          <label>Unit (for feed products)</label><select id="layawayUnit"><option>Bag</option><option>Half Bag</option><option>Quarter Bag</option><option>Mudu</option><option>Half Mudu</option></select>
+          <label>Total Agreed Price (₦)</label><input id="layawayTotal" type="number" min="1" step="0.01" required>
+          <label>Initial Payment (₦)</label><input id="layawayInitialPayment" type="number" min="0" step="0.01" value="0" required>
+          <label>Payment Method</label><select id="layawayMethod"><option value="Cash">Cash</option><option value="Transfer">Bank Transfer</option><option value="POS">POS</option></select>
+          <label>Expected Completion Date (optional)</label><input id="layawayDueDate" type="date">
+          <label>Notes (optional)</label><input id="layawayNotes" placeholder="Additional agreement/details">
+          <button type="submit">Save Layaway & Print Receipt</button>
+        </form>
+      </div>
+      <hr>
+      <div class="layaway-panel">
+        <h4>2. Receive Another Installment</h4>
+        <form id="layawayPaymentForm">
+          <label>Select Customer / Layaway</label><select id="layawayPaymentPlan" required><option value="">Choose active layaway</option></select>
+          <label>Amount Received (₦)</label><input id="layawayPaymentAmount" type="number" min="0.01" step="0.01" required>
+          <label>Payment Method</label><select id="layawayPaymentMethod"><option value="Cash">Cash</option><option value="Transfer">Bank Transfer</option><option value="POS">POS</option></select>
+          <button type="submit">Receive Installment & Print Receipt</button>
+        </form>
+      </div>
+      <hr>
+      <h4>3. Layaway History & Receipt Tracking</h4>
+      <input id="layawayHistorySearch" type="search" placeholder="Search by receipt ref, customer, phone or product">
+      <div id="layawayHistory"></div>
+    </div>
+
     <div class="section" id="alertsSection">
       <h3>Business Alerts & Reminders</h3>
       <p>Faɗakarwar stock da bashin kwastomomi. Za su sabunta idan ka buɗe app ko ka dawo cikinta.</p>
@@ -639,6 +688,7 @@
   <script src="./debts.js"></script>
   <script src="./dashboard.js"></script>
   <script src="./cashbook.js"></script>
+  <script src="./layaway.js"></script>
   <script src="./backup.js"></script>
   <script src="./history.js"></script>
   <script src="./daily-reports.js"></script>
@@ -659,7 +709,7 @@
       const menu = document.getElementById("dashboardMenu");
       const sections = [
         "overviewSection", "productsSection", "salesSection", "purchasesSection",
-        "expensesSection", "debtsSection", "chicksSection", "alertsSection", "cashSection", "dailyReportsSection", "backupSection"
+        "expensesSection", "debtsSection", "chicksSection", "layawaySection", "alertsSection", "cashSection", "dailyReportsSection", "backupSection"
       ].map(id => document.getElementById(id)).filter(Boolean);
 
       function showDashboard() {
