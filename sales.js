@@ -1,4 +1,4 @@
-async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "Cash", customerName = "", customerPhone = "") {
+async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "Cash", customerName = "", customerPhone = "", saleUnit = "Mudu") {
   const products = await getProducts();
   const product = products.find(item => Number(item.id) === Number(productId));
   if (!product) throw new Error("Ba a samu wannan kaya ba.");
@@ -6,7 +6,9 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
   const unit = product.unit || "Bag";
   const isBag = unit === "Bag";
   const muduPerBag = Number(product.muduPerBag) || 21;
-  const quantity = Number(quantitySold);
+  const enteredQuantity = Number(quantitySold);
+  const saleFactors = { "Bag": muduPerBag, "Half Bag": muduPerBag / 2, "Quarter Bag": muduPerBag / 4, "Mudu": 1, "Half Mudu": 0.5 };
+  const quantity = isBag ? enteredQuantity * (saleFactors[saleUnit] || 1) : enteredQuantity;
   const amount = Number(saleAmount);
   const currentStock = isBag
     ? Number(product.stockInMudu ?? Number(product.quantity || 0) * muduPerBag)
@@ -36,8 +38,8 @@ async function recordSale(productId, quantitySold, saleAmount, paymentMethod = "
   const saleRecord = {
     productId: product.id,
     productName: product.name,
-    quantity,
-    unit: isBag ? "Mudu" : unit,
+    quantity: enteredQuantity,
+    unit: isBag ? saleUnit : unit,
     quantityMudu: isBag ? quantity : null,
     saleAmount: amount,
     costAmount: totalCost,
@@ -165,7 +167,8 @@ document.getElementById("salesForm").addEventListener("submit", async function(e
       document.getElementById("saleAmount").value,
       document.getElementById("salePaymentMethod").value,
       document.getElementById("saleCustomerName").value,
-      document.getElementById("saleCustomerPhone").value
+      document.getElementById("saleCustomerPhone").value,
+      document.getElementById("saleQuantityUnit")?.value || "Mudu"
     );
     const sale = (await getSales()).find(item => Number(item.id) === Number(result.saleId));
     if (sale && typeof printMajahzReceipt === "function") {
@@ -191,7 +194,9 @@ function updateSaleQuantityLabel() {
   const label = document.getElementById("saleQuantityLabel");
   if (!label) return;
   const product = window.__majahzProductsForSale?.find(item => Number(item.id) === Number(productId));
-  label.textContent = product ? `Quantity (${product.unit === "Bag" ? "Mudu" : product.unit || "Mudu"})` : "Quantity";
+  label.textContent = product ? `Quantity (${product.unit === "Bag" ? "choose feed unit below" : product.unit || "Mudu"})` : "Quantity";
+  const unitSelect = document.getElementById("saleQuantityUnit");
+  if (unitSelect) { unitSelect.style.display = product && product.unit === "Bag" ? "block" : "none"; if (!product || product.unit !== "Bag") unitSelect.value = "Mudu"; }
 }
 
 function toggleCreditSaleFields() {
