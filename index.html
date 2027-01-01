@@ -308,17 +308,19 @@
         <label for="saleProductSearch">Search Product</label>
         <input id="saleProductSearch" type="search" placeholder="Type product name to find it..." autocomplete="off">
         <label>Select Product</label>
-        <select id="saleProduct" required>
+        <select id="saleProduct">
           <option value="">Choose product</option>
         </select>
 
         <label id="saleQuantityLabel">Quantity</label>
-        <input type="number" id="saleQuantityMudu" min="0.01" step="any" required>
+        <input type="number" id="saleQuantityMudu" min="0.01" step="any">
         <label>Feed Sale Unit (Bag products)</label>
         <select id="saleQuantityUnit"><option value="Bag">Full Bag</option><option value="Half Bag">Half Bag</option><option value="Quarter Bag">Quarter Bag</option><option value="Mudu">Mudu</option><option value="Half Mudu">Half Mudu</option></select>
 
         <label>Total Sale Amount (₦)</label>
-        <input type="number" id="saleAmount" min="1" step="0.01" required>
+        <input type="number" id="saleAmount" min="1" step="0.01">
+        <button type="button" id="addSaleItemButton" style="background:#b88a24;color:#142719">+ Add Product to This Sale</button>
+        <div style="margin:12px 0;padding:12px;border:1px solid #d9e2da;border-radius:10px;background:#f7faf7"><strong>Products in this Sale</strong><div id="saleCartList" style="margin-top:8px">Babu kaya a cikin wannan sale tukuna.</div><p style="font-weight:bold">Invoice Total: <span id="saleCartTotal">₦0.00</span></p></div>
 
         <label>Payment Method</label>
         <select id="salePaymentMethod" required>
@@ -339,7 +341,7 @@
           <small>Za a cire deposit daga total, sauran kuɗin ya shiga balance.</small>
         </div>
 
-        <button type="submit">Record Sale</button>
+        <button type="submit">Complete Sale & Print One Receipt</button>
 
       </form>
 
