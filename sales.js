@@ -181,7 +181,7 @@ document.getElementById("salesForm").addEventListener("submit", async function(e
     );
     const sale = (await getSales()).find(item => Number(item.id) === Number(result.saleId));
     if (sale && typeof printMajahzReceipt === "function") {
-      await printMajahzReceipt({ type: result.paymentMethod === "Credit" ? "CREDIT SALE" : "SALES RECEIPT", date: sale.date, customerName: sale.customerName || "Walk-in Customer", customerPhone: sale.customerPhone || "", lines: [{ name: sale.productName, quantity: sale.quantity, unit: sale.unit, amount: sale.saleAmount }], total: sale.saleAmount, paid: result.paymentMethod === "Credit" ? 0 : sale.saleAmount, balance: result.paymentMethod === "Credit" ? sale.saleAmount : 0, paymentMethod: result.paymentMethod, reference: "SALE-" + sale.id });
+      await printMajahzReceipt({ type: result.paymentMethod === "Credit" ? "CREDIT SALE" : "SALES RECEIPT", date: sale.date, customerName: sale.customerName || "Walk-in Customer", customerPhone: sale.customerPhone || "", lines: [{ name: sale.productName, quantity: sale.quantity, unit: sale.unit, amount: sale.saleAmount }], total: sale.saleAmount, paid: result.paymentMethod === "Credit" ? Number(sale.initialDeposit || 0) : sale.saleAmount, balance: result.paymentMethod === "Credit" ? Math.max(0, sale.saleAmount - Number(sale.initialDeposit || 0)) : 0, paymentMethod: result.paymentMethod, reference: "SALE-" + sale.id });
     }
     this.reset();
     toggleCreditSaleFields();
