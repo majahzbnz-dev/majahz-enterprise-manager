@@ -3,7 +3,7 @@
 // MAJAHZ ENTERPRISE MANAGER
 // CREDIT & OUTSTANDING MANAGEMENT
 
-async function addDebt(customerName, phone, amount) {
+async function addDebt(customerName, phone, amount, dueDate = "") {
   const name = String(customerName || "").trim();
   const value = Number(amount);
 
@@ -20,6 +20,7 @@ async function addDebt(customerName, phone, amount) {
     paidAmount: 0,
     balance: value,
     status: "Unpaid",
+    dueDate: String(dueDate || ""),
     date: now,
     updatedAt: now
   });
@@ -115,7 +116,7 @@ async function displayDebts() {
       `Debt: ₦${Number(debt.originalAmount || 0).toLocaleString()} | ` +
       `Paid: ₦${Number(debt.paidAmount || 0).toLocaleString()} | ` +
       `Balance: ₦${Number(debt.balance ?? debt.originalAmount ?? 0).toLocaleString()} | ` +
-      `Status: ${debt.status || "Unpaid"}`;
+      `Status: ${debt.status || "Unpaid"}` + (debt.dueDate ? ` | Due: ${debt.dueDate}` : "");
 
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
@@ -175,7 +176,8 @@ if (debtForm) {
       await addDebt(
         document.getElementById("debtCustomerName").value,
         document.getElementById("debtCustomerPhone").value,
-        document.getElementById("debtAmount").value
+        document.getElementById("debtAmount").value,
+        document.getElementById("debtDueDate")?.value || ""
       );
 
       this.reset();
