@@ -9,7 +9,7 @@ async function deleteBusinessHistory(type,id){
     await runAtomicTransaction(["expenses","transactions"],tx=>{tx.objectStore("expenses").delete(id);removeLinkedTransactions(tx.objectStore("transactions"),"expense",id);});
   }else if(type==="sale"){
     const [sales,products,debts]=await Promise.all([getAllRecords("sales"),getProducts(),getAllRecords("debts")]);
-    const sale=sales.find(r=>Number(r.id)===id);if(!sale)throw new Error("Ba a samu sale ɗin ba.");
+    const sale=sales.find(r=>Number(r.id)===id);if(!sale)throw new Error("Ba a samu sale ɗin ba.");if(sale.layawayId)throw new Error("Wannan sale na Layaway ne. Kada a goge shi daga Sales History; a duba Layaway History domin cikakken tarihin ajiyar da receipt.");
     const product=products.find(r=>Number(r.id)===Number(sale.productId));if(!product)throw new Error("Ba a samu product ɗin ba.");
     const debt=debts.find(r=>Number(r.id)===Number(sale.debtId));if(debt&&Number(debt.paidAmount||0)>0)throw new Error("An riga an karɓi wani ɓangare na bashin. Ba za a goge sale ɗin ba.");
     const updated={...product};
