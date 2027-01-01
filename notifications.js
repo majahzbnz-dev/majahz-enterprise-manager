@@ -10,13 +10,17 @@
   const todayKey = () => new Date().toLocaleDateString("en-CA");
   const safeRead = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
   const safeWrite = (key, value) => { try { localStorage.setItem(key, value); } catch (_) {} };
-  function notifyOnce(key, title, body) {
+  async function notifyOnce(key, title, body) {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     const storageKey = "majahzAlert_" + key + "_" + todayKey();
     if (safeRead(storageKey)) return;
     try {
-      const n = new Notification(title, {body, tag:key, icon:"./icon.svg"});
-      n.onclick = () => { window.focus(); n.close(); };
+      const options = {body, tag:key, icon:"./icon.svg", badge:"./icon.svg"};
+      if ("serviceWorker" in navigator) {
+        const registration = await navigator.serviceWorker.ready;
+        if (registration && registration.showNotification) await registration.showNotification(title, options);
+        else new Notification(title, options);
+      } else new Notification(title, options);
       safeWrite(storageKey, "yes");
     } catch (_) {}
   }
@@ -53,7 +57,7 @@
         const dueText = debt.dueDate ? (overdue ? "Ya wuce ranar biya: " : "Ranar biya: ") + debt.dueDate : "Ba a sanya ranar biya ba.";
         addAlert("debt", (overdue ? "BASHI YA WUCE: " : "BASHI NA NAN: ") + debt.customerName,
           "Ragowar bashi: " + money(balance) + ". " + dueText + (debt.phone ? " Lamba: " + debt.phone : ""), overdue);
-        if (overdue) notifyOnce("debt_" + debt.id, "MAJAHZ: Bashin ya wuce ranar biya", debt.customerName + " — ragowar bashi " + money(balance) + ".");
+        notifyOnce("debt_" + debt.id, overdue ? "MAJAHZ: Bashin ya wuce ranar biya" : "MAJAHZ: Akwai bashin customer", debt.customerName + " — ragowar bashi " + money(balance) + (overdue ? ". Ranar biya ta wuce." : ". A tuna a bibiyi bashin."));
       });
       if (!count) { const empty=document.createElement("p"); empty.textContent="Alhamdulillah! Babu stock mai ƙaranci ko bashin customer da ya rage a yanzu."; list.appendChild(empty); }
       if (badge) { badge.textContent=String(count); badge.style.display=count?"inline-block":"none"; }
