@@ -1,83 +1,229 @@
-// MAJAHZ MX06 Bluetooth thermal receipt printing (Web Bluetooth / ESC-POS)
+// MAJAHZ MX06 Fun Print-compatible BLE receipt printing.
+// MX06 cat-printer family uses the 0xAE30 / 0xAE01 BLE service and
+// the Fun Print "51 78" V5G packet protocol (not generic ESC/POS).
 (function () {
-  const SERVICE_UUIDS = ["0000ffe0-0000-1000-8000-00805f9b34fb", "000018f0-0000-1000-8000-00805f9b34fb"];
-  const CHARACTERISTIC_UUIDS = ["0000ffe1-0000-1000-8000-00805f9b34fb", "00002af1-0000-1000-8000-00805f9b34fb"];
-  let device = null, characteristic = null;
+  const SERVICE_UUID = "0000ae30-0000-1000-8000-00805f9b34fb";
+  const WRITE_UUID = "0000ae01-0000-1000-8000-00805f9b34fb";
+  const NOTIFY_UUID = "0000ae02-0000-1000-8000-00805f9b34fb";
+  const WIDTH = 384;
+  let device = null, characteristic = null, notifyCharacteristic = null;
+  let flowPaused = false, resumeFlow = null;
   const pendingReceipts = [];
   const encoder = new TextEncoder();
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const money = value => "NGN " + Number(value || 0).toLocaleString("en-NG", {minimumFractionDigits:2, maximumFractionDigits:2});
   const status = message => { const el=document.getElementById("printerStatus"); if(el) el.textContent=message; };
-  async function findCharacteristic(server) {
-    for (const serviceId of SERVICE_UUIDS) {
-      try {
-        const service = await server.getPrimaryService(serviceId);
-        for (const charId of CHARACTERISTIC_UUIDS) {
-          try { return await service.getCharacteristic(charId); } catch (_) {}
-        }
-        const chars = await service.getCharacteristics();
-        const writable = chars.find(c => c.properties.writeWithoutResponse || c.properties.write);
-        if (writable) return writable;
-      } catch (_) {}
+
+  const CRC_TABLE = new Uint8Array(256).map((_, n) => {
+    let c=n;
+    for(let i=0;i<8;i++) c=c&0x80?((c<<1)^0x07)&0xff:(c<<1)&0xff;
+    return c;
+  });
+  function crc8(bytes) {
+    let c=0;
+    for(const b of bytes) c=CRC_TABLE[(c^b)&0xff];
+    return c;
+  }
+  function packet(command, data) {
+    return [0x51,0x78,command,0x00,data.length&0xff,(data.length>>8)&0xff,...data,crc8(data),0xff];
+  }
+  const le16 = n => [n&0xff,(n>>8)&0xff];
+  const commands = {
+    status:()=>packet(0xa3,[0x00]),
+    density:()=>packet(0xf2,[0x01,180]),
+    quality:()=>packet(0xa4,[0x34]),
+    latticeStart:()=>packet(0xa6,[0xaa,0x55,0x17,0x38,0x44,0x5f,0x5f,0x5f,0x44,0x38,0x2c]),
+    latticeEnd:()=>packet(0xa6,[0xaa,0x55,0x17,0,0,0,0,0,0,0,0x17]),
+    energy:()=>packet(0xaf,le16(15000)),
+    imageMode:()=>packet(0xbe,[0x00]),
+    speed:()=>packet(0xbd,[10]),
+    feed:()=>packet(0xa1,le16(48))
+  };
+
+  function wrapText(ctx, text, maxWidth) {
+    const words=String(text).split(/\\s+/);
+    const lines=[]; let line="";
+    for(const word of words) {
+      const test=line?line+" "+word:word;
+      if(line && ctx.measureText(test).width>maxWidth) { lines.push(line); line=word; }
+      else line=test;
     }
-    throw new Error("Ba a gano ESC/POS Bluetooth service ba. MX06 firmware ɗin na iya amfani da wata hanya dabam.");
+    if(line) lines.push(line);
+    return lines;
+  }
+  function makeCopyCanvas(data, copyLabel) {
+    const rows=[];
+    const add=(text, size=17, bold=false, gap=0, align="left")=>rows.push({text:String(text),size,bold,gap,align});
+    add("MAJAHZ AGROVET & POULTRY FEED",20,true,2,"center");
+    add("ENTERPRISE",18,true,8,"center");
+    add("--------------------------------",16,false,3);
+    add(data.type || "SALES RECEIPT",18,true,2,"center");
+    add(copyLabel,17,true,5,"center");
+    add("--------------------------------",16,false,3);
+    add("Ref: "+(data.reference||"-"));
+    add("Date: "+new Date(data.date||Date.now()).toLocaleString("en-NG"));
+    add("Customer: "+(data.customerName||"Walk-in Customer"));
+    if(data.customerPhone) add("Phone: "+data.customerPhone);
+    add("--------------------------------",16,false,3);
+    (data.lines||[]).forEach(line=>{
+      add(line.name,17,true,0);
+      add(String(line.quantity)+" "+String(line.unit)+"    "+money(line.amount),16,false,3);
+    });
+    add("--------------------------------",16,false,3);
+    add("Total: "+money(data.total),18,true,2);
+    add("Paid: "+money(data.paid),17,false,1);
+    add("Balance: "+money(data.balance),17,true,2);
+    if(data.originalDebt!=null) add("Original debt: "+money(data.originalDebt),16,false,1);
+    add("Payment: "+(data.paymentMethod||"-"),16,false,3);
+    add("--------------------------------",16,false,3);
+    add("Thank you for your patronage!",16,true,3,"center");
+    const probe=document.createElement("canvas").getContext("2d");
+    let height=12;
+    for(const row of rows) {
+      probe.font=(row.bold?"bold ":"")+row.size+"px Arial, sans-serif";
+      const wrapped=wrapText(probe,row.text,WIDTH-24);
+      height += wrapped.length*(row.size+6)+row.gap;
+    }
+    height+=24;
+    const canvas=document.createElement("canvas");
+    canvas.width=WIDTH; canvas.height=height;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    ctx.fillStyle="#fff"; ctx.fillRect(0,0,WIDTH,height);
+    ctx.fillStyle="#000"; ctx.textBaseline="top";
+    let y=12;
+    for(const row of rows) {
+      ctx.font=(row.bold?"bold ":"")+row.size+"px Arial, sans-serif";
+      const wrapped=wrapText(ctx,row.text,WIDTH-24);
+      for(const line of wrapped) {
+        const x=row.align==="center"?(WIDTH-ctx.measureText(line).width)/2:12;
+        ctx.fillText(line,x,y);
+        y+=row.size+6;
+      }
+      y+=row.gap;
+    }
+    return canvas;
+  }
+  function makeCombinedCanvas(data) {
+    const first=makeCopyCanvas(data,"CUSTOMER COPY");
+    const second=makeCopyCanvas(data,"DUPLICATE COPY");
+    const canvas=document.createElement("canvas");
+    canvas.width=WIDTH; canvas.height=first.height+second.height+24;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(first,0,0);ctx.drawImage(second,0,first.height+24);
+    return canvas;
+  }
+  function packRow(bits,y) {
+    const row=new Array(WIDTH/8).fill(0);
+    for(let x=0;x<WIDTH;x++) if(bits[y*WIDTH+x]) row[x>>3]|=1<<(x&7);
+    return row;
+  }
+  function buildJob(canvas) {
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    const pixels=ctx.getImageData(0,0,WIDTH,canvas.height).data;
+    const bits=new Uint8Array(WIDTH*canvas.height);
+    for(let i=0;i<bits.length;i++) {
+      const p=i*4;
+      const luminance=(pixels[p]*299+pixels[p+1]*587+pixels[p+2]*114)/1000;
+      bits[i]=luminance<185?1:0;
+    }
+    const out=[
+      ...commands.density(),...commands.status(),...commands.quality(),
+      ...commands.latticeStart(),...commands.energy(),...commands.imageMode(),...commands.speed()
+    ];
+    for(let y=0;y<canvas.height;y++) out.push(...packet(0xa2,packRow(bits,y)));
+    out.push(...commands.speed(),...commands.feed(),...commands.feed(),
+      ...commands.latticeEnd(),...commands.status(),...commands.status());
+    return Uint8Array.from(out);
+  }
+  function onPrinterNotification(event) {
+    const value=event.target.value;
+    const hex=Array.from(new Uint8Array(value.buffer,value.byteOffset,value.byteLength))
+      .map(b=>b.toString(16).padStart(2,"0")).join("");
+    if(hex==="5178ae0101001070ff") { flowPaused=true; return; }
+    if(hex==="5178ae0101000000ff") {
+      flowPaused=false;
+      if(resumeFlow) { const done=resumeFlow; resumeFlow=null; done(); }
+    }
+  }
+  async function waitForFlow() {
+    if(!flowPaused) return;
+    await Promise.race([new Promise(resolve=>{resumeFlow=resolve;}),delay(10000)]);
+    if(flowPaused) throw new Error("Printer ya dakatar da karɓar bayanai. Ka kashe shi ka sake kunna shi.");
+  }
+  async function writeJob(bytes) {
+    if(!characteristic) throw new Error("Ba a haɗa printer ba.");
+    // Fun Print-compatible pacing: short BLE writes with a pause between chunks.
+    for(let i=0;i<bytes.length;i+=50) {
+      await waitForFlow();
+      const chunk=bytes.slice(i,i+50);
+      await characteristic.writeValueWithoutResponse(chunk);
+      await delay(30);
+    }
   }
   async function connect() {
-    if (!navigator.bluetooth) throw new Error("Wannan browser bai tallafa wa Web Bluetooth ba. Yi amfani da Google Chrome.");
-    device = await navigator.bluetooth.requestDevice({filters:[{namePrefix:"MX06"}], optionalServices:SERVICE_UUIDS});
-    device.addEventListener("gattserverdisconnected", () => { characteristic=null; status("MX06 ya yanke haɗi. Ka sake haɗawa."); });
-    const server = await device.gatt.connect();
-    characteristic = await findCharacteristic(server);
-    status("An haɗa da " + (device.name || "MX06") + ". Ready to print.");
-    while (pendingReceipts.length) await sendReceipt(pendingReceipts.shift());
-  }
-  async function writeBytes(bytes) {
-    if (!characteristic) throw new Error("Ba a haɗa printer ba.");
-    const chunkSize = 180;
-    for (let i=0;i<bytes.length;i+=chunkSize) {
-      const chunk=bytes.slice(i,i+chunkSize);
-      if (characteristic.writeValueWithoutResponse && characteristic.properties.writeWithoutResponse) await characteristic.writeValueWithoutResponse(chunk);
-      else await characteristic.writeValue(chunk);
-      await new Promise(resolve=>setTimeout(resolve,35));
+    if(!navigator.bluetooth) throw new Error("Yi amfani da Google Chrome mai tallafa wa Web Bluetooth.");
+    status("Ana neman MX06...");
+    device=await navigator.bluetooth.requestDevice({
+      filters:[{namePrefix:"MX06"}],
+      optionalServices:[SERVICE_UUID]
+    });
+    device.addEventListener("gattserverdisconnected",()=>{
+      characteristic=null;notifyCharacteristic=null;status("MX06 ya yanke haɗi. Ka sake haɗawa.");
+    });
+    const server=await device.gatt.connect();
+    const service=await server.getPrimaryService(SERVICE_UUID);
+    characteristic=await service.getCharacteristic(WRITE_UUID);
+    if(!characteristic.properties.writeWithoutResponse) {
+      characteristic=null;
+      throw new Error("MX06 ɗin bai nuna write-without-response ba. Ba a tabbatar da wannan firmware ba.");
     }
-  }
-  function receiptText(data, copyLabel) {
-    const date = new Date(data.date || Date.now()).toLocaleString("en-NG");
-    const lines = [
-      "\x1B\x40", "\x1B\x61\x01", "MAJAHZ AGROVET & POULTRY FEED\n",
-      "ENTERPRISE\n", "--------------------------------\n", String(data.type || "SALES RECEIPT") + "\n",
-      copyLabel + "\n", "--------------------------------\n", "Ref: " + (data.reference || "-") + "\n",
-      "Date: " + date + "\n", "Customer: " + (data.customerName || "Walk-in Customer") + "\n"
-    ];
-    if (data.customerPhone) lines.push("Phone: " + data.customerPhone + "\n");
-    lines.push("--------------------------------\n");
-    (data.lines || []).forEach(line => lines.push(String(line.name) + "\n" + line.quantity + " " + line.unit + "  " + money(line.amount) + "\n"));
-    lines.push("--------------------------------\n","Total: " + money(data.total) + "\n","Paid: " + money(data.paid) + "\n","Balance: " + money(data.balance) + "\n");
-    if (data.originalDebt != null) lines.push("Original debt: " + money(data.originalDebt) + "\n");
-    lines.push("Payment: " + (data.paymentMethod || "-") + "\n","--------------------------------\n","Thank you for your patronage!\n","\n\n\n","\x1D\x56\x00");
-    return lines.join("");
+    try {
+      notifyCharacteristic=await service.getCharacteristic(NOTIFY_UUID);
+      await notifyCharacteristic.startNotifications();
+      notifyCharacteristic.addEventListener("characteristicvaluechanged",onPrinterNotification);
+    } catch(_) { notifyCharacteristic=null; }
+    status("An haɗa da "+(device.name||"MX06")+". Ana iya buga receipt.");
+    while(pendingReceipts.length) {
+      const receipt=pendingReceipts.shift();
+      try { await sendReceipt(receipt); }
+      catch(error) { pendingReceipts.unshift(receipt); throw error; }
+    }
   }
   async function sendReceipt(data) {
-    const first = encoder.encode(receiptText(data, "CUSTOMER COPY"));
-    const second = encoder.encode(receiptText(data, "DUPLICATE COPY"));
-    const combined = new Uint8Array(first.length + second.length);
-    combined.set(first); combined.set(second, first.length);
-    await writeBytes(combined);
+    if(!characteristic || !device?.gatt?.connected) throw new Error("Ba a haɗa printer ba.");
+    const canvas=makeCombinedCanvas(data);
+    const bytes=buildJob(canvas);
+    status("Ana buga receipt biyu... don Allah a jira.");
+    await writeJob(bytes);
+    status("An aika Customer Copy da Duplicate Copy zuwa MX06.");
+    return true;
   }
-  window.printMajahzReceipt = async data => {
-    if (!characteristic || !device?.gatt?.connected) {
+  window.printMajahzReceipt=async data=>{
+    if(!characteristic || !device?.gatt?.connected) {
       pendingReceipts.push(data);
-      status("An ajiye receipt. Ka danna Connect / Pair MX06 domin buga shi.");
-      alert("An ajiye receipt ɗin wannan ciniki. Ka haɗa MX06 domin buga Customer Copy da Duplicate Copy.");
+      status("An ajiye receipt. Ka haɗa MX06 domin buga shi.");
+      alert("An ajiye receipt ɗin. Ka haɗa MX06 domin buga Customer Copy da Duplicate Copy.");
       return false;
     }
-    try { await sendReceipt(data); status("An aika receipt biyu zuwa MX06."); return true; }
-    catch (error) { pendingReceipts.push(data); status("Printing ya kasa: " + error.message); alert("An ajiye receipt ɗin domin sake bugawa. " + error.message); return false; }
+    try { return await sendReceipt(data); }
+    catch(error) {
+      pendingReceipts.push(data);
+      status("Printing ya kasa: "+error.message);
+      alert("An ajiye receipt domin sake bugawa. "+error.message);
+      return false;
+    }
   };
-  document.getElementById("connectReceiptPrinter")?.addEventListener("click", async () => {
-    try { await connect(); } catch (error) { status("Ba a haɗa ba: " + error.message); alert("Printer connection: " + error.message); }
+  document.getElementById("connectReceiptPrinter")?.addEventListener("click",async()=>{
+    try { await connect(); }
+    catch(error) {
+      characteristic=null;
+      status("Ba a haɗa ba: "+error.message);
+      alert("Printer connection: "+error.message);
+    }
   });
-  document.getElementById("disconnectReceiptPrinter")?.addEventListener("click", () => {
-    if (device?.gatt?.connected) device.gatt.disconnect();
-    characteristic=null; status("An cire haɗin printer.");
+  document.getElementById("disconnectReceiptPrinter")?.addEventListener("click",()=>{
+    if(device?.gatt?.connected) device.gatt.disconnect();
+    characteristic=null;notifyCharacteristic=null;status("An cire haɗin printer.");
   });
 })();
