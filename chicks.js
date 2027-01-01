@@ -4,7 +4,7 @@ async function chickPhotoData(){const file=document.getElementById("chickPhoto")
 async function refreshChicks(){
  const stock=await getAllRecords("chickStock"), sales=await getAllRecords("chickSales"), payments=await getAllRecords("chickPayments");
  const active=stock.filter(x=>Number(x.quantity)>0);
- const total=sales.reduce((a,x)=>a+Number(x.total||0),0),paid=sales.reduce((a,x)=>a+Number(x.paid||0),0)+payments.reduce((a,x)=>a+Number(x.amount||0),0);
+ const total=sales.reduce((a,x)=>a+Number(x.total||0),0),paid=sales.reduce((a,x)=>a+Number(x.paid||0),0);
  document.getElementById("chicksTotalSales").textContent=chickMoney(total);
  document.getElementById("chicksTotalPaid").textContent=chickMoney(paid);
  document.getElementById("chicksOutstanding").textContent=chickMoney(Math.max(0,total-paid));
